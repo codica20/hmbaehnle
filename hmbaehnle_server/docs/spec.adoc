@@ -1,0 +1,109 @@
+# hmbaehnle_server – Spezifikation
+Dart-Kommandozeilenprogramm als Brücke zwischen Lenz LZV200 (`hmbaehnle_lenz`) und MQTT-Broker
+:toc:
+:toclevels: 5
+
+## Überblick
+
+`hmbaehnle_server` verbindet eine Lenz LZV200 Zentrale (über `hmbaehnle_lenz`) mit einem MQTT-Broker und setzt das Protokoll gemäß [mqtt_protocoll.adoc](../../common/mqtt_protocoll.adoc) um.
+
+## Kommandozeilen-Schnittstelle (CLI)
+
+Aufruf: `hmbaehnle_server [Optionen]`
+
+[cols="2,1,4"]
+|===
+| Option | Kurzform | Beschreibung
+
+| `--config-file <pfad>`
+| `-C`
+| Pfad zur YAML-Konfigurationsdatei (Standard: `hmbaehnle.yaml` im aktuellen Arbeitsverzeichnis).
+
+| `--demo`
+|
+| Startet im Demo-Modus ohne Verbindung zur Lenz-Anlage. Die Loks und MQTT-Einstellungen werden aus der Konfigurationsdatei geladen; alle Steuerbefehle wirken rein im Speicher und melden erfolgreiche Zustandsänderungen über MQTT zurück.
+
+| `--verbose`
+| `-v`
+| Ausführliches Logging (z. B. empfangene/gesendete MQTT- und XpressNet-Nachrichten).
+
+| `--help`
+| `-h`
+| Gibt die Hilfe aus und beendet das Programm.
+|===
+
+## Konfigurationsdatei (`hmbaehnle.yaml`)
+
+Beispielschema:
+
+[source,yaml]
+----
+lenz:
+  host: "192.168.0.200"
+  port: 5550              # optional, Standard: 5550
+
+mqtt:
+  host: "127.0.0.1"
+  port: 1883              # optional, Standard: 1883
+  discovery_prefix: "homeassistant"  # optional, Standard: "homeassistant"
+  base_topic: "hmbaehnle"            # optional, Standard: "hmbaehnle"
+  client_id: "hmbaehnle_server"      # optional
+  username: null                     # optional
+  password: null                     # optional
+  tls: false                         # optional, Standard: false
+
+locomotives:
+  - name: "BR 218"
+    address: 3
+    speed_steps: 14       # optional: 14 | 28 | 128, Standard: 14
+  - name: "ICE 3"
+    address: 42
+    speed_steps: 128
+----
+
+### Validierungsregeln
+
+* `mqtt.host` ist immer Pflicht.
+* `lenz.host` ist Pflicht, außer im `--demo`-Modus.
+* `locomotives` muss mindestens einen Eintrag enthalten; jede `address` (`1..9999`) und jeder `name` dürfen nur eindeutig vorkommen.
+* `speed_steps` akzeptiert nur `14`, `28` oder `128` (Default `14`).
+* Ungültige oder fehlende Konfigurationsdateien führen zu einer klaren Fehlermeldung auf `stderr` und Exit-Code `!= 0`.
+
+## Laufzeitverhalten & Zustandsverwaltung
+
+### Startsequenz
+
+1. CLI-Argumente parsen und YAML-Konfiguration laden/validieren.
+2. **Anlagen-Backend initialisieren:**
+   * *Normalbetrieb:* `LenzTcpClient` mit `lenz.host:lenz.port` verbinden, Zentralstatus (`queryCentralStatus`) und für jede konfigurierte Lok den Initialstatus (`queryLocoInfo`) abfragen.
+   * *Demo-Modus:* `DemoLenzCentral` mit Initialwerten starten (`trackPowerOn = true`, `emergencyStop = false`, alle Loks `speedStep = 0`, `direction = forward`, `lightOn = false`).
+3. **MQTT-Verbindung herstellen:**
+   * Last Will and Testament (LWT) auf `<base_topic>/availability` mit Payload `"offline"` (`retain = true`, `QoS 1`) registrieren.
+   * Nach Connect `<base_topic>/availability` = `"online"` (`retain = true`) publizieren.
+4. **Home-Assistant-Discovery publizieren:**
+   * Alle Discovery-Payloads für `hmbaehnle_central` (`power`, `emergency_stop`, `emergency_stop_state`) und alle konfigurierten Loks (`speed`, `direction`, `light`) mit `retain = true` publizieren.
+5. **Initialzustände & Subscriptions:**
+   * Aktuelle `.../state`-Topics (`retain = true`) publizieren.
+   * Alle `.../set`-Topics der Anlage und Loks abonnieren (`QoS 1`).
+
+### Befehlsverarbeitung & Synchronisation
+
+* Eingehende MQTT-Befehle auf `.../set` werden validiert, auf den Wertebereich geclampt und an das `LenzCentral`-Backend weitergegeben:
+  * `layout/power/set` (`ON` / `OFF`) -> `setTrackPower(true/false)`
+  * `layout/emergency_stop/set` (`PRESS`) -> `emergencyStop()` (setzt alle Loks im Zustand auf `speed = 0`, Richtung & Licht bleiben erhalten)
+  * `loco/<addr>/speed/set` (Integer) -> Clamping auf `[-max, +max]`; Vorzeichen bestimmt Richtung (bei `0` bleibt letzte Richtung erhalten); Betrag bestimmt Fahrstufe; setzt bei Wert `!= 0` einen aktiven Nothalt-Status zurück auf `OFF`.
+  * `loco/<addr>/direction/set` (`forward` / `reverse`) -> wechselt Fahrtrichtung; bei `speed != 0` wird das Vorzeichen der Geschwindigkeit konsistent angepasst.
+  * `loco/<addr>/light/set` (`ON` / `OFF`) -> schaltet `F0` (Stirnlicht).
+* Eingehende Events aus `LenzCentral.centralStateStream` und `LenzCentral.locoStateStream` (auch von externen Handreglern) aktualisieren den lokalen Zustand und publizieren geänderte Werte als `.../state` (`retain = true`).
+
+### Sauberes Beenden (Shutdown)
+
+* Auf `SIGINT` und `SIGTERM` reagieren.
+* `<base_topic>/availability` = `"offline"` (`retain = true`) publizieren.
+* MQTT-Client und Lenz-TCP-Verbindung sauber schließen.
+
+## Tests
+
+* Unit-Tests für Argument-Parsing (`--config-file`, `-C`, `--demo`) und YAML-Validierung.
+* Tests für die Erzeugung der HA-Discovery-JSON-Payloads (inkl. `min`/`max` gemäß `14`/`28`/`128` Fahrstufen).
+* Zustands- und Befehlslogik-Tests im Zusammenspiel mit `DemoLenzCentral` (inkl. Notaus, Richtungswechsel bei `speed == 0` und `speed != 0`, Clamping).

@@ -1,0 +1,114 @@
+# HmBaehnle
+Eine Fernsteuerung für Loks auf einer Lenz Modelleisenbahn
+:toc:
+:toclevels: 5
+
+## Idee
+
+HmBaehnle besteht aus mehreren Komponenten
+* einem HmBaehnle-Server, der die Kommunikation zwischen der Lenz-Zentrale und einem MQTT-Broker herstellt
+* Client-Apps, die einzelne Loks steuern können und die Anlage insgesamt ein- und ausschalten können
+
+### HmBaehnle-Server
+
+HmBaehnle-Server ist ein Kommandozeilen-Programm, das in Dart entwickelt wird. Es stellt über MQTT 
+zur Verfügung:
+ 
+* die einzelnen Loks
+* die gesamte Anlage
+
+Via MQTT kann man abfragen, 
+
+* ob die Anlage eingeschaltet (initialisiert) ist
+* wie die einzelnen Loks heißen und welches Topic ihnen zugeordnet ist
+* welche Geschwindigkeit eingestellt ist
+* wo das Licht an ist und in welche Richtung es scheint.
+
+Via MQTT kann man
+
+* die Anlage einschalten
+* die Anlage ausschalten (Notaus)
+* die Geschwindigkeit der einzelnen Loks setzen
+
+Das MQTT-Protokoll soll so ausgestaltet sein, dass ein HomeAssistant-Server mit Zugriff auf
+den MQTT-Broker die Anlage und die Loks als Geräte mit entsprechenden Entitäten sehen kann.
+
+Auf der Lenz-Seite ist die Lenz-Zentrale LZV200 über ein LAN/USB-Interface Lenz 23151 per LAN angeschlossen.
+Die Kommunikation erfolgt über XpressNet. 
+
+Die Konfiguration des HmBaehnle-Servers erfolgt über eine YAML-Datei (standardmäßig hmbaehnle.yaml).
+In dieser sind 
+
+* die Netzwerkadresse des Lenz-USB/LAN-Interface 
+* die Namen und Decoder-Nummern der Loks
+* die MQTT-Adresse
+* das Präfix für die MQTT-Discovery mit dem HomeAssistant
+
+Auf der Kommandozeile gibt es folgende Optionen
+
+* --config-file (-C) zum Angeben einer anderen config.yaml
+* --demo um den Demo-Modus zu starten. Bei diesem Modus wird nicht mit
+   der Lenz-Anlage kommuniziert. Der Server verhält sich so, als ob die Befehle alle funktionieren. Er stellt die Loks aus der config.yaml
+   zur Verfügung.
+
+
+
+Der HmBaehnle-Server sollte die Kommunikation mit der Lenz-Anlage in einer eigenen Dart-Library hmbaehnle-lenz kapseln.
+
+### HmBaehnle-Client 
+
+Die Clients können
+
+* eine Lok auswählen
+* bei dieser Lok 
+
+  - mit zwei großen Tasten schneller, langsamer und rückwärts fahren (es
+    gibt keinen Vorwärts/Rückwärts-Umschalter, sondern man geht einfach
+    in den negativen Bereich. Jeder Druck einer Taste ändert die 
+    Geschwindigkeit um eine Fahrstufe. Bleibt man eine halbe Sekunde auf der Taste, erhöht/senkt sich alle Zehntelsekunde die Fahrstufe).
+  - das Licht ein/ausschalten bzw. Vorwärts-/Rückwärtslicht umschalten
+  - die aktuell eingestellte Geschwindigkeit sehen
+
+ * die Anlage ein- und ausschalten (Notausknopf sollte groß sein).
+
+In den Einstellungen setzt man nur die Kontaktdaten des MQTT-Brokers
+(Host-Adresse, optional Port, WebSocket-Pfad, TLS und Zugangsdaten). Die
+Clients nutzen also die MQTT-Discovery, die auch HomeAssistant
+nutzen könnte.
+
+Die Clients werden mit Flutter programmiert, zunächst als Linux-App, 
+danach als Web-App, schließlich als Android-App.
+
+Die UI soll zunächst komplett auf Deutsch sein.
+
+### Lenz
+
+Die Anzahl der Fahrstufen soll pro Lok konfigurierbar sein. Standardmäßig
+sollen 14 Fahrstufen verwendet werden.
+
+Der normale große Notaus soll nicht Track Power Off, XpressNet 0x21 0x80 sein, sondern Nothalt (Emergency Stop, 0x80). Die Client-Apps sollen 
+aber auch die gesamte Anlage ausschalten können.
+
+Mit Lichrichtung ist F0 (Stirnlicht) gemeint.
+
+### MQTT
+
+Der MQTT-Broker ist braucht weder Benutzername noch Passwort.
+
+Der MQTT-Broker kann auch über Websocket angesprochen werden.
+
+Die Geschwindigkeit soll in MQTT als Fahrstufe abgebildet werden. In
+den Client-Apps soll in den Einstellungen zwischen Prozent (Standard)
+und Fahrstufe gewechselt werden.
+
+
+## Sonstiges
+
+* Bitte zunächst nur 
+  
+  - HmBaehnle-Server mit
+  - hmbaehnle-lenz-Library,
+  - Linux-HmBaehnle-Client
+    entwickeln!
+
+* Einen XPressNet-Mock-Simulator braucht es momentan noch nicht.

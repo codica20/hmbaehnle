@@ -1,0 +1,81 @@
+# hmbaehnle_client – Spezifikation
+Flutter-Client zur Fernsteuerung von Anlage und Loks über MQTT (zunächst Linux-Desktop)
+:toc:
+:toclevels: 5
+
+## Überblick & Zielplattform
+
+`hmbaehnle_client` ist die Flutter-App für die Steuerung der Modelleisenbahn gemäß `common/idee.adoc` und [mqtt_protocoll.adoc](../../common/mqtt_protocoll.adoc).
+
+* **Phase 1 (aktueller Fokus):** Linux-Desktop-App.
+* **Architektur für spätere Phasen:** Web-App (über WebSockets) und Android-App werden durch saubere Plattformabstraktion (insbesondere beim MQTT-Transport: TCP vs. WebSocket) von Beginn an berücksichtigt.
+* **Sprache der UI:** Komplett auf **Deutsch**.
+
+## Einstellungen & Persistenz
+
+Die Einstellungen werden lokal auf dem Gerät gespeichert (z. B. über `shared_preferences`) und sind über ein Einstellungs-Icon in der App-Leiste erreichbar.
+
+### Konfigurierbare Felder
+
+* **MQTT-Broker:**
+  * Host-Adresse (Pflicht, z. B. `192.168.0.10` oder `localhost`)
+  * Port (optional, Standard: `1883` bei TCP bzw. `9001` bei WebSocket)
+  * Verbindungstyp / WebSocket-Pfad (optional: TCP oder WebSocket `ws://`/`wss://` inkl. Pfad, z. B. `/mqtt`)
+  * TLS verwenden (optional, Schalter, Standard: `false`)
+  * Benutzername & Passwort (optional, standardmäßig leer)
+  * Discovery-Präfix (optional, Standard: `homeassistant`)
+* **Darstellung:**
+  * **Geschwindigkeitsanzeige:** Umschaltbar zwischen **Prozent** (Standard, `-100 %` bis `+100 %`) und **Fahrstufe** (z. B. `-14` bis `+14`).
+
+## MQTT & Home-Assistant-Discovery
+
+* Beim Start (falls Broker-Host gespeichert ist) bzw. nach dem Speichern der Einstellungen verbindet sich der Client mit dem MQTT-Broker.
+* Der Client abonniert:
+  * `<discovery_prefix>/+/hmbaehnle/+/config`
+  * `<discovery_prefix>/+/hmbaehnle_+/+/config`
+  * `hmbaehnle/availability` (zur Anzeige, ob der HmBaehnle-Server `online` oder `offline` ist)
+* Alle Payloads mit `device.manufacturer == "HmBaehnle"` werden ausgewertet:
+  * **`hmbaehnle_central`:** liefert `power` (`switch`), `emergency_stop` (`button`) und `emergency_stop_state` (`binary_sensor`).
+  * **`hmbaehnle_loco_<address>`:** liefert Anzeigename (`device.name`), maximalen Fahrstufenbereich (`number.max`) sowie die Command-/State-Topics für `speed`, `direction` und `light`.
+* Für jede entdeckte Entität abonniert der Client das jeweilige `state_topic`.
+
+## Benutzeroberfläche (UI) & Bedienung
+
+### 1. Dauerhaft sichtbarer Anlagen-Bereich
+
+Unabhängig von der ausgewählten Lok bleibt der Anlagenbereich stets sichtbar (z. B. als feste Kopf- oder Fußleiste):
+
+* **Verbindungs- & Server-Status:** Zeigt an, ob Broker-Verbindung und HmBaehnle-Server (`online`/`offline`) verfügbar sind.
+* **Anlage Ein/Aus (Gleisspannung):** Schalter/Button zum Einschalten und vollständigen Ausschalten der Anlage (`power/set` `ON`/`OFF`).
+* **Großer Notaus-Knopf:** Prominent gestalteter roter Button („NOTAUS“), der per Klick `PRESS` an `emergency_stop/set` sendet. Ist `emergency_stop_state == ON`, wird dies visuell hervorgehoben (z. B. Warnbanner / Hinweis „Notaus aktiv“).
+
+### 2. Lok-Auswahl
+
+* Übersichtliche Auswahl der per Discovery gefundenen Loks (z. B. Dropdown/Selector oder Seitenleiste/Kartenleiste auf dem Desktop mit Lokname, Fahrstufe/Prozent und Lichtsymbol).
+* Zeigt einen Hinweis, solange noch keine Loks über Discovery empfangen wurden oder der Server offline ist.
+
+### 3. Lok-Steuerung (aktuelle Lok)
+
+* **Geschwindigkeitsanzeige:**
+  * Groß und gut lesbar in der Mitte.
+  * Im Modus **Prozent (Standard):** `round((fahrstufe / max) * 100) %` mit Vorzeichen/Richtungsindikator (z. B. `Vorwärts 50 %` / `Rückwärts 35 %` / `Halt (0 %)`).
+  * Im Modus **Fahrstufe:** direkte Anzeige z. B. `+7 / 14` bzw. `-7 / 14`.
+* **Zwei große Tasten für Geschwindigkeit (vorwärts & rückwärts):**
+  * **Taste `-` (Langsamer / Rückwärts)** und **Taste `+` (Schneller / Vorwärts)**.
+  * Kein separater Vorwärts/Rückwärts-Umschalter beim Fahren: Durch wiederholtes Drücken oder Halten geht die Fahrstufe fließend über `0` in den negativen Bereich (`-max` bis `+max`).
+  * **Exaktes Tasten-Verhalten:**
+    * Kurzer Tastendruck: ändert Fahrstufe um exakt `±1` und publiziert den neuen Zielwert an `speed/set` (geclampt auf `[-max, +max]`).
+    * Gedrückthalten: Nach **500 ms** Haltedauer wird alle **100 ms** automatisch um `±1` Fahrstufe erhöht/gesenkt, bis die Taste losgelassen wird oder `±max` erreicht ist.
+  * *Hinweis für UX:* Deaktiviert bzw. visuell gesperrt, solange die Anlage ausgeschaltet (`power == OFF`) oder der Server `offline` ist.
+* **Licht- und Richtungssteuerung (F0):**
+  * **Licht Ein/Aus-Button:** Schaltet `F0` (`light/set` `ON`/`OFF`).
+  * **Richtungsanzeige & -Umschalter:** Zeigt klar an, ob das Licht an ist und in welche Richtung es scheint (Vorwärts-/Rückwärts-Stirnlicht-Icon). Über einen Button lässt sich die Lichtrichtung (`direction/set` `forward`/`reverse`) umschalten (insbesondere im Stand bei `speed == 0`).
+
+## Architektur & Tests
+
+* **Trennung von Logik & UI:**
+  * `MqttService` / `DiscoveryParser` / `HmBaehnleController` (State-Management, z. B. mit `ChangeNotifier` / `ValueNotifier` oder Riverpod/Provider) getrennt von den Flutter-Widgets.
+  * `HoldRepeatButton`-Widget für die wiederholende Fahrstufen-Logik (500 ms Initial-Delay, 100 ms Intervall).
+* **Tests:**
+  * Unit-Tests für den HA-Discovery-Parser, Prozent-/Fahrstufen-Umrechnung und Befehlsgenerierung.
+  * Widget-Tests für `HoldRepeatButton` (Einzelklick vs. 500 ms / 100 ms Auto-Repeat), Notaus-Button, Einstellungs-Dialog und Moduswechsel Prozent <-> Fahrstufe.

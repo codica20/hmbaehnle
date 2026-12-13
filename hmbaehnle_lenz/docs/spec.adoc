@@ -1,0 +1,117 @@
+# hmbaehnle_lenz – Spezifikation
+Dart-Library zur Kommunikation mit einer Lenz LZV200 Zentrale über das Lenz 23151 LAN/USB-Interface (XpressNet)
+:toc:
+:toclevels: 5
+
+## Überblick & Abgrenzung
+
+`hmbaehnle_lenz` ist eine reine Dart-Bibliothek ohne Abhängigkeiten zu Flutter oder MQTT. Sie kapselt die TCP-Netzwerkverbindung zum **Lenz 23151 LAN/USB-Interface** und implementiert das benötigte Subset des **XpressNet-Protokolls** (V3.6 / LZV200).
+
+## Transport & Framing (Lenz 23151 über LAN)
+
+* **Standard-TCP-Port:** `5550` (Host/IP und Port konfigurierbar)
+* **Framing beim Senden (Client -> 23151):**
+  `[0xFF, 0xFE, <XpressNet-Paket...>, <XOR>]`
+* **Framing beim Empfangen (23151 -> Client):**
+  `[0xFF, 0xFD, <XpressNet-Paket...>, <XOR>]` (eingehende Frames mit `0xFF 0xFE` werden ebenfalls tolerant geparst)
+* **Paketlänge & Checksumme:**
+  * Das untere Nibble des ersten XpressNet-Header-Bytes (`header & 0x0F`) gibt die Anzahl der folgenden Datenbytes an (ohne Header und ohne XOR-Byte).
+  * Das abschließende `<XOR>`-Byte ist das bitweise XOR über alle Bytes des XpressNet-Pakets (ohne den `0xFF 0xFE`/`0xFF 0xFD`-Vorspann).
+  * Fehlerhafte Pakete (falsches XOR) werden verworfen und geloggt.
+* **Keep-Alive & Reconnect:**
+  * Periodische Statusabfrage (z. B. alle 10–15 s, sofern kein sonstiger Verkehr stattfand) hält den XpressNet-Slot im 23151-Interface aktiv.
+  * Bei Verbindungsabbruch wird ein Reconnect-Mechanismus mit Backoff unterstützt bzw. der Verbindungsstatus über einen Stream gemeldet.
+
+## Unterstützte XpressNet-Befehle & Rückmeldungen
+
+### DCC-Lokadressierung (`AH`, `AL`)
+
+* **Kurze Adressen (`1..99`):** `AH = 0x00`, `AL = address & 0xFF`
+* **Lange Adressen (`100..9999`):** `AH = 0xC0 | ((address >> 8) & 0x3F)`, `AL = address & 0xFF`
+
+### Anlage / Zentrale
+
+[cols="2,2,3"]
+|===
+| Funktion | XpressNet-Bytes (ohne `FF FE`) | Beschreibung
+
+| Gleisspannung Ein (Normalbetrieb)
+| `0x21 0x81 0xA0`
+| Schaltet die Anlage ein / hebt Gleis-Aus und Nothalt auf.
+
+| Gleisspannung Aus
+| `0x21 0x80 0xA1`
+| Schaltet die Gleisspannung komplett ab.
+
+| Nothalt aller Loks
+| `0x80 0x80`
+| Stoppt alle Loks sofort; Gleisspannung bleibt aktiv.
+
+| Zentralstatus abfragen
+| `0x21 0x24 0x05`
+| Antwort der Zentrale: `0x62 0x22 <StatusByte> <XOR>`.
+|===
+
+#### Ausgewertete Zentral-Broadcasts
+
+* `0x61 0x00 0x61`: Gleisspannung Aus (Normalbetrieb aus)
+* `0x61 0x01 0x60`: Normalbetrieb (Gleisspannung Ein, kein Nothalt)
+* `0x81 0x00 0x81`: Nothalt aktiv
+* `0x62 0x22 <Status> <XOR>`: Bit 0 = Nothalt aktiv, Bit 1 = Gleisspannung Aus (Emergency Off), Bit 6 = Startmodus / Cold/Warm-Start
+
+### Loksteuerung
+
+#### 1. Geschwindigkeit & Fahrtrichtung (`0xE4`)
+
+* **14 Fahrstufen (Standard):** `0xE4 0x10 AH AL SpeedByte XOR`
+  * Bit 7 (`0x80`): Richtung (`1` = vorwärts, `0` = rückwärts)
+  * Bits 3..0: `0` = Halt, `2..15` = Fahrstufe `1..14` (`1` ist DCC-E-Stop und wird nicht als normale Fahrstufe genutzt)
+* **28 Fahrstufen:** `0xE4 0x12 AH AL SpeedByte XOR`
+  * Bit 7 (`0x80`): Richtung (`1` = vorwärts, `0` = rückwärts)
+  * Bit 4 (`0x10`): Zwischenstufen-Bit (LSB der 5-Bit-Fahrstufe)
+  * Bits 3..0: obere 4 Bits (`0x00` = Halt; `0x02..0x1F` = Fahrstufen `1..28` gemäß NMRA/XpressNet-Kodierung)
+* **128 Fahrstufen:** `0xE4 0x13 AH AL SpeedByte XOR`
+  * Bit 7 (`0x80`): Richtung (`1` = vorwärts, `0` = rückwärts)
+  * Bits 6..0: `0` = Halt, `2..127` = Fahrstufe `1..126` (`1` ist DCC-E-Stop)
+
+#### 2. Stirnlicht F0 (`0xE4 0x20`)
+
+* Befehl Gruppe 1 (F0–F4): `0xE4 0x20 AH AL Group1 XOR`
+  * Bit 4 (`0x10`): `F0` (Stirnlicht, `1` = Ein, `0` = Aus)
+  * Bits 3..0: `F4..F1` (werden beim Schalten von `F0` unverändert beibehalten)
+
+#### 3. Lokstatus abfragen & spontane Updates
+
+* **Lok-Info-Anforderung:** `0xE3 0x00 AH AL XOR`
+  * Antwort der Zentrale (`0xE4 <SpeedInfo> <SpeedByte> <F0-F4> <F5-F12> XOR`): Liefert aktuelle Fahrstufenanzahl, Richtung, Fahrstufe sowie Funktionsstatus (`F0..F4`) und ob die Lok von einem anderen Handregler übernommen wurde.
+* **Handregler-Übernahme:** Bei `0xE3 0x40 AH AL XOR` wird der Lokstatus bei Bedarf erneut abgefragt, um synchron zu bleiben.
+
+## Öffentliche Dart-API (Entwurf)
+
+* **Datenmodelle:**
+  * `enum LocoDirection { forward, reverse }`
+  * `enum SpeedSteps { steps14(14), steps28(28), steps128(126) }`
+  * `class CentralState` (`connected`, `trackPowerOn`, `emergencyStop`)
+  * `class LocoState` (`address`, `speedStep`, `maxSteps`, `direction`, `lightOn`, `functionsGroup1`)
+* **Abstrakte Schnittstelle (`LenzCentral`):**
+  * `Stream<CentralState> get centralStateStream`
+  * `Stream<LocoState> get locoStateStream`
+  * `Future<void> connect()`
+  * `Future<void> disconnect()`
+  * `Future<void> setTrackPower(bool on)`
+  * `Future<void> emergencyStop()`
+  * `Future<CentralState> queryCentralStatus()`
+  * `Future<LocoState> queryLocoInfo(int address, {SpeedSteps speedSteps})`
+  * `Future<void> setLocoSpeed(int address, int step, LocoDirection direction, {SpeedSteps speedSteps})`
+  * `Future<void> setLocoLight(int address, bool on)`
+* **Implementierung (`LenzTcpClient implements LenzCentral`):**
+  * Kapselt `dart:io` `Socket`, Framing, XOR-Berechnung, Request/Response-Korrelation und Broadcast-Dispatching.
+
+## Qualitätssicherung & Tests
+
+Da noch kein separater XpressNet-Mock-Simulator gebaut wird, werden alle Protokollbausteine über Unit-Tests abgedeckt:
+
+* Encoding/Decoding von Adressen (`1..99` vs. `100..9999`)
+* Encoding/Decoding aller Fahrstufen-Modi (`14`, `28`, `128`) inkl. Richtung
+* Framing (`0xFF 0xFE` / `0xFF 0xFD`), XOR-Prüfsumme und TCP-Chunk-Reassemblierung (fragmentierte / zusammengefasste Pakete)
+* Auswertung von Broadcasts (`0x61 0x00`, `0x61 0x01`, `0x81 0x00`) über einen lokalen In-Memory-TCP-Testserver in `dart test`

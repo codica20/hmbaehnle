@@ -1,0 +1,389 @@
+# HmBaehnle – MQTT-Protokoll & Home-Assistant-Discovery
+Spezifikation des MQTT-Protokolls zwischen HmBaehnle-Server, Home Assistant und HmBaehnle-Clients
+:toc:
+:toclevels: 5
+
+## Überblick
+
+Dieses Dokument beschreibt den Entwurf des MQTT-Protokolls für *HmBaehnle* auf Basis der Anforderungen aus `common/idee.adoc`.
+
+Das Protokoll verfolgt zwei Ziele:
+
+1. **Volle Kompatibilität mit Home Assistant (MQTT Discovery):** Die Anlage und jede konfigurierte Lok erscheinen in Home Assistant automatisch als eigenständige Geräte (*Devices*) mit passenden Entitäten.
+2. **Zero-Config-Clients:** Die HmBaehnle-Clients benötigen nur die Verbindungsdaten zum MQTT-Broker (und verwenden standardmäßig das Discovery-Präfix `homeassistant`, optional konfigurierbar). Alle Loks, Namen, Fahrstufenbereiche und Topics werden dynamisch aus den MQTT-Discovery-Nachrichten gelesen.
+
+---
+
+## Transport & Broker-Verbindung
+
+* **Protokoll:** MQTT 3.1.1 oder 5.0
+* **Authentifizierung:** Keine Zugangsdaten erforderlich (optional im Client/Server für spätere Erweiterungen unterstützbar)
+* **Transportwege:**
+  * HmBaehnle-Server & Linux/Android-Clients: TCP (Standardport `1883`, optional TLS `8883`)
+  * Web-Client (perspektivisch): MQTT over WebSockets (`ws://` / `wss://`, z. B. Port `9001`)
+* **Qualitätsmerkmale (QoS & Retain):**
+  * **Discovery-Payloads (`.../config`):** `QoS 1`, `retain = true`
+  * **Status-Topics (`.../state`, `.../availability`):** `QoS 1`, `retain = true`
+  * **Befehls-Topics (`.../set`):** `QoS 1`, `retain = false` (Befehle dürfen bei Reconnect nie erneut ausgeführt werden!)
+
+---
+
+## Topic-Struktur (Operative Topics)
+
+Alle operativen Topics des HmBaehnle-Servers liegen unter dem Basis-Präfix `hmbaehnle`:
+
+### Availability (Server-Erreichbarkeit / Last Will)
+
+[cols="2,1,1,3"]
+|===
+| Topic | Richtung | Retain | Payload
+
+| `hmbaehnle/availability`
+| Server -> Broker
+| `true`
+| `"online"` (beim Start/Connect) bzw. `"offline"` (per MQTT Last Will & Testament sowie bei sauberem Shutdown)
+|===
+
+### Gesamte Anlage (Lenz LZV200)
+
+[cols="2,1,1,3"]
+|===
+| Topic | Richtung | Retain | Payload / Bedeutung
+
+| `hmbaehnle/layout/power/state`
+| Server -> Broker
+| `true`
+| `"ON"` (Gleisspannung ein / Normalbetrieb) oder `"OFF"` (Gleisspannung aus)
+
+| `hmbaehnle/layout/power/set`
+| Client -> Server
+| `false`
+| `"ON"` (XpressNet `0x21 0x81` – Normalbetrieb / Anlage einschalten) oder `"OFF"` (XpressNet `0x21 0x80` – Gleisspannung komplett ausschalten)
+
+| `hmbaehnle/layout/emergency_stop/set`
+| Client -> Server
+| `false`
+| `"PRESS"` (XpressNet `0x80` – Nothalt aller Loks; Gleisspannung bleibt an)
+
+| `hmbaehnle/layout/emergency_stop/state`
+| Server -> Broker
+| `true`
+| `"ON"` (Nothalt aktiv, XpressNet `0x81 0x00`) oder `"OFF"` (Normalzustand)
+|===
+
+### Einzelne Loks
+
+Jede Lok aus `hmbaehnle.yaml` wird über ihre eindeutige DCC-Decoder-Adresse `<address>` (z. B. `3`, `42`) adressiert. So sind die Topics unabhängig von Sonderzeichen oder Umbenennungen des Anzeigenamens.
+
+[cols="2,1,1,3"]
+|===
+| Topic | Richtung | Retain | Payload / Bedeutung
+
+| `hmbaehnle/loco/<address>/speed/state`
+| Server -> Broker
+| `true`
+| Aktuelle Fahrstufe als Ganzzahl-String mit Vorzeichen (`"-<max>"` bis `"+<max>"`, z. B. `"-14"` .. `"14"`). `0` = Halt, `> 0` = Vorwärts, `< 0` = Rückwärts.
+
+| `hmbaehnle/loco/<address>/speed/set`
+| Client -> Server
+| `false`
+| Gewünschte Fahrstufe als Ganzzahl-String (`"-<max>"` bis `"<max>"`). Werte außerhalb `[ -max, max ]` werden auf das Limit geclampt.
+
+| `hmbaehnle/loco/<address>/direction/state`
+| Server -> Broker
+| `true`
+| `"forward"` oder `"reverse"`. Zeigt die aktive Fahrtrichtung bzw. bei Fahrstufe `0` die Richtung des Stirnlichts (F0).
+
+| `hmbaehnle/loco/<address>/direction/set`
+| Client -> Server
+| `false`
+| `"forward"` oder `"reverse"`. Ermöglicht das Umschalten der Licht-/Fahrtrichtung auch im Stand (`speed == 0`).
+
+| `hmbaehnle/loco/<address>/light/state`
+| Server -> Broker
+| `true`
+| `"ON"` oder `"OFF"` (Status von DCC-Funktion `F0` / Stirnlicht).
+
+| `hmbaehnle/loco/<address>/light/set`
+| Client -> Server
+| `false`
+| `"ON"` oder `"OFF"` (Schaltet DCC-Funktion `F0` / Stirnlicht ein oder aus).
+|===
+
+---
+
+## Semantik & Zusammenspiel der Befehle
+
+### Geschwindigkeit & Richtung (`speed` und `direction`)
+
+Da es im Client keinen separaten Vorwärts-/Rückwärts-Umschalter beim Fahren gibt, sondern über `0` in den negativen Bereich gesteuert wird, gelten folgende Regeln für konsistente Zustände:
+
+* **`speed/set` mit Wert `> 0` (z. B. `"5"`):**
+  * Lok fährt vorwärts mit Fahrstufe `5`.
+  * `speed/state` = `"5"`, `direction/state` = `"forward"`.
+* **`speed/set` mit Wert `< 0` (z. B. `"-5"`):**
+  * Lok fährt rückwärts mit Fahrstufe `5`.
+  * `speed/state` = `"-5"`, `direction/state` = `"reverse"`.
+* **`speed/set` mit Wert `"0"`:**
+  * Lok hält an (Fahrstufe `0`), die **zuletzt aktive Richtung bleibt erhalten**.
+  * `speed/state` = `"0"`, `direction/state` bleibt unverändert (`"forward"` oder `"reverse"`), sodass das Stirnlicht (`F0`) weiterhin in diese Richtung zeigt.
+* **`direction/set` (z. B. Lichtrichtung im Stand umschalten):**
+  * Bei `speed == 0`: Es wird ein XpressNet-Fahrbefehl mit Fahrstufe `0` und der neuen Richtung gesendet. `direction/state` wechselt (`"forward"` <-> `"reverse"`), `speed/state` bleibt `"0"`.
+  * Bei `speed != 0`: Die Fahrtrichtung wird umgekehrt (Vorzeichen von `speed` dreht sich um, Betrag bleibt gleich), sodass `speed/state` und `direction/state` konsistent bleiben.
+
+### Notaus vs. Anlage ausschalten
+
+* **Notaus (`emergency_stop/set` = `"PRESS"`):**
+  * Sendet XpressNet `0x80` (*All Locos Emergency Stop*).
+  * `emergency_stop/state` wechselt auf `"ON"`.
+  * Alle Loks werden auf Fahrstufe `0` gesetzt (`speed/state` = `"0"`), Richtung und Licht (`F0`) bleiben erhalten.
+  * `power/state` bleibt `"ON"` (Gleisspannung liegt weiterhin an).
+  * Sobald danach wieder `power/set` = `"ON"` gesendet wird (oder eine Lok einen Fahrbefehl `!= 0` erhält), wechselt `emergency_stop/state` zurück auf `"OFF"`.
+* **Anlage ausschalten (`power/set` = `"OFF"`):**
+  * Sendet XpressNet `0x21 0x80` (*Track Power Off*).
+  * `power/state` wechselt auf `"OFF"`.
+* **Anlage einschalten (`power/set` = `"ON"`):**
+  * Sendet XpressNet `0x21 0x81` (*Normal Operation / Resume*).
+  * `power/state` wechselt auf `"ON"`, `emergency_stop/state` wechselt auf `"OFF"`.
+
+### Spontane Rückmeldungen der LZV200
+
+Erkennt `hmbaehnle-lenz` über XpressNet-Broadcasts oder Statusabfragen externe Änderungen (z. B. Notaus oder Gleisspannung über einen Handregler LH101), aktualisiert der HmBaehnle-Server umgehend die betroffenen `.../state`-Topics.
+
+---
+
+## Home Assistant MQTT Discovery
+
+Das Discovery-Präfix `<discovery_prefix>` wird in `hmbaehnle.yaml` konfiguriert (Standard: `homeassistant`).
+
+Allgemeines Topic-Schema:
+`<discovery_prefix>/<component>/<node_id>/<object_id>/config`
+
+Alle Discovery-Nachrichten werden beim Start des Servers mit `retain = true` publiziert.
+
+### Gemeinsame Device-Identifikation für Clients
+
+Damit *HmBaehnle-Clients* die Geräte und Entitäten eindeutig erkennen können (auch wenn noch andere Smart-Home-Geräte auf demselben MQTT-Broker liegen), enthalten alle Discovery-Payloads:
+
+* `device.manufacturer`: `"HmBaehnle"`
+* `device.identifiers`:
+  * Zentrale: `["hmbaehnle_central"]`
+  * Lok: `["hmbaehnle_loco_<address>"]`
+* `unique_id`:
+  * Zentrale: `hmbaehnle_central_<rolle>` (`power`, `emergency_stop`, `emergency_stop_state`)
+  * Lok: `hmbaehnle_loco_<address>_<rolle>` (`speed`, `direction`, `light`)
+
+### Gerät 1: Anlage (Zentrale)
+
+#### 1. Gleisspannung Ein/Aus (`switch`)
+
+Topic: `<discovery_prefix>/switch/hmbaehnle/power/config`
+
+[source,json]
+----
+{
+  "name": "Gleisspannung",
+  "unique_id": "hmbaehnle_central_power",
+  "default_entity_id": "switch.hmbaehnle_power",
+  "command_topic": "hmbaehnle/layout/power/set",
+  "state_topic": "hmbaehnle/layout/power/state",
+  "payload_on": "ON",
+  "payload_off": "OFF",
+  "state_on": "ON",
+  "state_off": "OFF",
+  "icon": "mdi:power",
+  "availability": [
+    {
+      "topic": "hmbaehnle/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    }
+  ],
+  "device": {
+    "identifiers": ["hmbaehnle_central"],
+    "name": "HmBaehnle Anlage",
+    "manufacturer": "HmBaehnle",
+    "model": "Lenz LZV200 Zentrale"
+  }
+}
+----
+
+#### 2. Notaus-Auslöser (`button`)
+
+Topic: `<discovery_prefix>/button/hmbaehnle/emergency_stop/config`
+
+[source,json]
+----
+{
+  "name": "Notaus",
+  "unique_id": "hmbaehnle_central_emergency_stop",
+  "default_entity_id": "button.hmbaehnle_emergency_stop",
+  "command_topic": "hmbaehnle/layout/emergency_stop/set",
+  "payload_press": "PRESS",
+  "icon": "mdi:alert-octagon",
+  "availability": [
+    {
+      "topic": "hmbaehnle/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    }
+  ],
+  "device": {
+    "identifiers": ["hmbaehnle_central"],
+    "name": "HmBaehnle Anlage",
+    "manufacturer": "HmBaehnle",
+    "model": "Lenz LZV200 Zentrale"
+  }
+}
+----
+
+#### 3. Notaus-Status (`binary_sensor`)
+
+Topic: `<discovery_prefix>/binary_sensor/hmbaehnle/emergency_stop_state/config`
+
+[source,json]
+----
+{
+  "name": "Notaus aktiv",
+  "unique_id": "hmbaehnle_central_emergency_stop_state",
+  "default_entity_id": "binary_sensor.hmbaehnle_emergency_stop_state",
+  "state_topic": "hmbaehnle/layout/emergency_stop/state",
+  "payload_on": "ON",
+  "payload_off": "OFF",
+  "device_class": "problem",
+  "availability": [
+    {
+      "topic": "hmbaehnle/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    }
+  ],
+  "device": {
+    "identifiers": ["hmbaehnle_central"],
+    "name": "HmBaehnle Anlage",
+    "manufacturer": "HmBaehnle",
+    "model": "Lenz LZV200 Zentrale"
+  }
+}
+----
+
+### Gerät 2..N: Einzelne Lok (Beispiel: Decoder-Adresse `3`, Name `"BR 218"`, `14` Fahrstufen)
+
+`<max_steps>` entspricht den für die Lok konfigurierten Fahrstufen (`14`, `28` oder `126` bei 128er-Modus; Standard `14`).
+
+#### 1. Geschwindigkeit / Fahrstufe (`number`)
+
+Topic: `<discovery_prefix>/number/hmbaehnle_loco_3/speed/config`
+
+[source,json]
+----
+{
+  "name": "Fahrstufe",
+  "unique_id": "hmbaehnle_loco_3_speed",
+  "default_entity_id": "number.hmbaehnle_loco_3_speed",
+  "command_topic": "hmbaehnle/loco/3/speed/set",
+  "state_topic": "hmbaehnle/loco/3/speed/state",
+  "min": -14,
+  "max": 14,
+  "step": 1,
+  "mode": "slider",
+  "icon": "mdi:train",
+  "availability": [
+    {
+      "topic": "hmbaehnle/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    }
+  ],
+  "device": {
+    "identifiers": ["hmbaehnle_loco_3"],
+    "name": "BR 218",
+    "manufacturer": "HmBaehnle",
+    "model": "DCC Lokomotive (14 Fahrstufen)",
+    "via_device": "hmbaehnle_central"
+  }
+}
+----
+
+#### 2. Fahrtrichtung / Lichtrichtung (`select`)
+
+Topic: `<discovery_prefix>/select/hmbaehnle_loco_3/direction/config`
+
+[source,json]
+----
+{
+  "name": "Richtung",
+  "unique_id": "hmbaehnle_loco_3_direction",
+  "default_entity_id": "select.hmbaehnle_loco_3_direction",
+  "command_topic": "hmbaehnle/loco/3/direction/set",
+  "state_topic": "hmbaehnle/loco/3/direction/state",
+  "options": ["forward", "reverse"],
+  "icon": "mdi:swap-horizontal",
+  "availability": [
+    {
+      "topic": "hmbaehnle/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    }
+  ],
+  "device": {
+    "identifiers": ["hmbaehnle_loco_3"],
+    "name": "BR 218",
+    "manufacturer": "HmBaehnle",
+    "model": "DCC Lokomotive (14 Fahrstufen)",
+    "via_device": "hmbaehnle_central"
+  }
+}
+----
+
+#### 3. Stirnlicht F0 (`switch`)
+
+Topic: `<discovery_prefix>/switch/hmbaehnle_loco_3/light/config`
+
+[source,json]
+----
+{
+  "name": "Licht (F0)",
+  "unique_id": "hmbaehnle_loco_3_light",
+  "default_entity_id": "switch.hmbaehnle_loco_3_light",
+  "command_topic": "hmbaehnle/loco/3/light/set",
+  "state_topic": "hmbaehnle/loco/3/light/state",
+  "payload_on": "ON",
+  "payload_off": "OFF",
+  "state_on": "ON",
+  "state_off": "OFF",
+  "icon": "mdi:lightbulb",
+  "availability": [
+    {
+      "topic": "hmbaehnle/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    }
+  ],
+  "device": {
+    "identifiers": ["hmbaehnle_loco_3"],
+    "name": "BR 218",
+    "manufacturer": "HmBaehnle",
+    "model": "DCC Lokomotive (14 Fahrstufen)",
+    "via_device": "hmbaehnle_central"
+  }
+}
+----
+
+---
+
+## Ablauf im HmBaehnle-Client (Discovery & Berechnung)
+
+1. Client verbindet sich mit dem konfigurierten MQTT-Broker.
+2. Client abonniert `<discovery_prefix>/+/hmbaehnle/+/config` und `<discovery_prefix>/+/hmbaehnle_+/+/config` (Standard-`<discovery_prefix>`: `homeassistant`) sowie `hmbaehnle/availability`.
+3. Aus den empfangenen Discovery-Nachrichten (gefiltert auf `device.manufacturer == "HmBaehnle"`) baut der Client automatisch auf:
+   * Die **Anlagensteuerung** über `hmbaehnle_central` (`power`, `emergency_stop`, `emergency_stop_state`)
+   * Die **Lokliste** über alle `hmbaehnle_loco_<address>`-Geräte mit `device.name`, den jeweiligen Command-/State-Topics und `max` (aus `number.max`)
+4. Client abonniert die gefundenen `state_topic`s.
+5. **Anzeige der Geschwindigkeit:**
+   * Im Modus **Prozent (Standard)**: `prozent = round((fahrstufe / max) * 100)` (z. B. `-100 %` .. `+100 %`).
+   * Im Modus **Fahrstufe**: direkte Anzeige von `fahrstufe` (z. B. `-14` .. `+14`).
+   * Die beiden großen Tasten `+` und `-` senden unabhängig vom Anzeigemodus immer exakt `fahrstufe + 1` bzw. `fahrstufe - 1` an `speed/set` (geclampt auf `[-max, +max]`).
+6. **Licht- und Richtungsanzeige:**
+   * Kombiniert `light/state` (`ON`/`OFF`) und `direction/state` (`forward`/`reverse`), sodass sichtbar ist, ob das Licht an ist und in welche Richtung es scheint.
+   * Im Stand (`speed == 0`) kann über `direction/set` die Lichtrichtung umgeschaltet werden.

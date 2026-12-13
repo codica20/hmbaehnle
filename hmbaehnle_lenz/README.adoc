@@ -1,0 +1,95 @@
+# hmbaehnle_lenz
+Reine Dart-Library zur Kommunikation mit einer Lenz LZV200 Zentrale über das Lenz 23151 LAN/USB-Interface (XpressNet)
+:toc:
+:toclevels: 5
+
+## Überblick
+
+`hmbaehnle_lenz` kapselt die TCP-Verbindung zum **Lenz 23151 LAN/USB-Interface** (Standardport `5550`) und stellt eine typsichere Dart-API für das benötigte XpressNet-Protokoll bereit:
+
+* Gleisspannung ein-/ausschalten (`0x21 0x81` / `0x21 0x80`)
+* Globaler Nothalt aller Loks (`0x80`)
+* Abfrage des Zentralstatus (`0x21 0x24`) sowie Auswertung spontaner Zentral-Broadcasts (`0x61 0x00`, `0x61 0x01`, `0x81 0x00`)
+* Loksteuerung für `14`, `28` und `128` (`126` nutzbare) Fahrstufen sowie kurze (`1..99`) und lange (`100..9999`) DCC-Adressen
+* Schalten des Stirnlichts `F0` unter Erhalt der gecachten Funktionen `F1..F4`
+* Automatische Statusaktualisierung bei Handregler-Übernahme (`0xE3 0x40`)
+* Serialisierte Command-Queue (ein aktiver Request pro Transaktion gemäß Lenz-23151-Protokoll), Keep-Alive und automatischer Reconnect
+
+Weitere Details zur Protokollspezifikation stehen in [spec.adoc](docs/spec.adoc).
+
+## Verwendung
+
+### Abhängigkeit einbinden
+
+Da das Paket innerhalb des Monorepos liegt, erfolgt die Einbindung per Pfad-Abhängigkeit in der `pubspec.yaml`:
+
+[source,yaml]
+----
+dependencies:
+  hmbaehnle_lenz:
+    path: ../hmbaehnle_lenz
+----
+
+### Beispiel
+
+[source,dart]
+----
+import 'package:hmbaehnle_lenz/hmbaehnle_lenz.dart';
+
+Future<void> main() async {
+  final LenzCentral central = LenzTcpClient(
+    LenzTcpConfig(
+      host: '192.168.0.200',
+      port: LenzTcpConfig.defaultPort, // 5550
+      onLog: print,
+    ),
+  );
+
+  central.centralStateStream.listen((state) {
+    print('Zentrale: $state');
+  });
+
+  central.locoStateStream.listen((loco) {
+    print('Lok: $loco');
+  });
+
+  await central.connect();
+  await central.queryCentralStatus();
+  await central.setTrackPower(true);
+
+  // Lok 3 abfragen (übernimmt F1..F4 in den Cache) und fahren lassen
+  await central.queryLocoInfo(3, speedSteps: SpeedSteps.steps14);
+  await central.setLocoLight(3, true);
+  await central.setLocoSpeed(
+    3,
+    6,
+    LocoDirection.forward,
+    speedSteps: SpeedSteps.steps14,
+  );
+
+  // Globaler Nothalt (Gleisspannung bleibt aktiv)
+  await central.emergencyStop();
+
+  await central.disconnect();
+}
+----
+
+## Wichtige Typen der API
+
+* `LenzCentral` – Abstrakte Schnittstelle für echte (`LenzTcpClient`) und simulierte Zentralen (z. B. Demo-Modus).
+* `LenzTcpClient` / `LenzTcpConfig` – TCP-Client inkl. `0xFF 0xFE`/`0xFF 0xFD`-Framing, Command-Queue, Keep-Alive und Reconnect.
+* `CentralState` – Zustand der Verbindung, Gleisspannung (`trackPowerOn`) und Nothalt (`emergencyStop`).
+* `LocoState` – Zustand einer Lok (`address`, `speedStep`, `speedSteps`, `direction`, `lightOn`, `functionsGroup1`, `busyByOtherThrottle`).
+* `SpeedSteps` – `steps14` (`maxStep = 14`), `steps28` (`maxStep = 28`), `steps128` (`maxStep = 126`).
+* `LocoDirection` – `forward` / `reverse`.
+* `LenzException` – Basis-Exception mit `LenzConnectionException`, `LenzTimeoutException` und `LenzProtocolException`.
+
+## Entwicklung & Tests
+
+Im Verzeichnis `hmbaehnle_lenz/`:
+
+[source,bash]
+----
+dart analyze
+dart test
+----

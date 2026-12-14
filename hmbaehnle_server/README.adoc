@@ -62,6 +62,12 @@ locomotives:
     speed_steps: 128
 ----
 
+## Voraussetzungen
+
+```bash
+dart pub get
+```
+
 ## Entwicklung & Tests
 
 Im Verzeichnis `hmbaehnle_server/`:

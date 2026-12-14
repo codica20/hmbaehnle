@@ -1,0 +1,73 @@
+# hmbaehnle_server
+Kommandozeilenprogramm als Brücke zwischen Lenz LZV200 (`hmbaehnle_lenz`) und einem MQTT-Broker mit Home-Assistant-MQTT-Discovery
+:toc:
+:toclevels: 5
+
+## Überblick
+
+`hmbaehnle_server` verbindet die Lenz-Zentrale (über `hmbaehnle_lenz`) oder den eingebauten Demo-Modus mit einem MQTT-Broker gemäß [mqtt_protocoll.adoc](../common/mqtt_protocoll.adoc). Weitere Details stehen in [spec.adoc](docs/spec.adoc).
+
+## Aufruf & Optionen
+
+[source,bash]
+----
+dart run bin/hmbaehnle_server.dart [Optionen]
+----
+
+[cols="2,1,4"]
+|===
+| Option | Kurzform | Beschreibung
+
+| `--config-file <pfad>`
+| `-C`
+| Pfad zur YAML-Konfigurationsdatei (Standard: `hmbaehnle.yaml`).
+
+| `--demo`
+|
+| Startet im Demo-Modus ohne Verbindung zur Lenz-Anlage. Loks und MQTT-Einstellungen werden aus der Konfigurationsdatei geladen.
+
+| `--verbose`
+| `-v`
+| Ausführliches Logging aller MQTT- und XpressNet-Vorgänge.
+
+| `--help`
+| `-h`
+| Zeigt die Hilfe an.
+|===
+
+## Konfiguration (`hmbaehnle.yaml`)
+
+Eine Vorlage liegt in [hmbaehnle.example.yaml](hmbaehnle.example.yaml):
+
+[source,yaml]
+----
+lenz:
+  host: "192.168.0.200"
+  port: 5550
+
+mqtt:
+  host: "127.0.0.1"
+  port: 1883
+  discovery_prefix: "homeassistant"
+  base_topic: "hmbaehnle"
+  client_id: "hmbaehnle_server"
+  tls: false
+
+locomotives:
+  - name: "BR 218"
+    address: 3
+    speed_steps: 14
+  - name: "ICE 3"
+    address: 42
+    speed_steps: 128
+----
+
+## Entwicklung & Tests
+
+Im Verzeichnis `hmbaehnle_server/`:
+
+[source,bash]
+----
+dart analyze
+dart test
+----

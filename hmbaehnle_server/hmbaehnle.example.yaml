@@ -1,0 +1,19 @@
+lenz:
+  host: "192.168.0.200"
+  port: 5550
+
+mqtt:
+  host: "127.0.0.1"
+  port: 1883
+  discovery_prefix: "homeassistant"
+  base_topic: "hmbaehnle"
+  client_id: "hmbaehnle_server"
+  tls: false
+
+locomotives:
+  - name: "BR 218"
+    address: 3
+    speed_steps: 14
+  - name: "ICE 3"
+    address: 42
+    speed_steps: 128

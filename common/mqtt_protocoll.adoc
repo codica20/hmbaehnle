@@ -23,7 +23,8 @@ Das Protokoll verfolgt zwei Ziele:
   * Web-Client (perspektivisch): MQTT over WebSockets (`ws://` / `wss://`, z. B. Port `9001`)
 * **Qualitätsmerkmale (QoS & Retain):**
   * **Discovery-Payloads (`.../config`):** `QoS 1`, `retain = true`
-  * **Status-Topics (`.../state`, `.../availability`):** `QoS 1`, `retain = true`
+  * **Availability (`.../availability`):** `QoS 1`, `retain = true`
+  * **Status-Topics (`.../state`):** `QoS 1`, `retain = false`
   * **Befehls-Topics (`.../set`):** `QoS 1`, `retain = false` (Befehle dürfen bei Reconnect nie erneut ausgeführt werden!)
 
 ---
@@ -52,7 +53,7 @@ Alle operativen Topics des HmBaehnle-Servers liegen unter dem Basis-Präfix `hmb
 
 | `hmbaehnle/layout/power/state`
 | Server -> Broker
-| `true`
+| `false`
 | `"ON"` (Gleisspannung ein / Normalbetrieb) oder `"OFF"` (Gleisspannung aus)
 
 | `hmbaehnle/layout/power/set`
@@ -67,7 +68,7 @@ Alle operativen Topics des HmBaehnle-Servers liegen unter dem Basis-Präfix `hmb
 
 | `hmbaehnle/layout/emergency_stop/state`
 | Server -> Broker
-| `true`
+| `false`
 | `"ON"` (Nothalt aktiv, XpressNet `0x81 0x00`) oder `"OFF"` (Normalzustand)
 |===
 
@@ -81,7 +82,7 @@ Jede Lok aus `hmbaehnle.yaml` wird über ihre eindeutige DCC-Decoder-Adresse `<a
 
 | `hmbaehnle/loco/<address>/speed/state`
 | Server -> Broker
-| `true`
+| `false`
 | Aktuelle Fahrstufe als Ganzzahl-String mit Vorzeichen (`"-<max>"` bis `"+<max>"`, z. B. `"-14"` .. `"14"`). `0` = Halt, `> 0` = Vorwärts, `< 0` = Rückwärts.
 
 | `hmbaehnle/loco/<address>/speed/set`
@@ -91,7 +92,7 @@ Jede Lok aus `hmbaehnle.yaml` wird über ihre eindeutige DCC-Decoder-Adresse `<a
 
 | `hmbaehnle/loco/<address>/direction/state`
 | Server -> Broker
-| `true`
+| `false`
 | `"forward"` oder `"reverse"`. Zeigt die aktive Fahrtrichtung bzw. bei Fahrstufe `0` die Richtung des Stirnlichts (F0).
 
 | `hmbaehnle/loco/<address>/direction/set`
@@ -101,7 +102,7 @@ Jede Lok aus `hmbaehnle.yaml` wird über ihre eindeutige DCC-Decoder-Adresse `<a
 
 | `hmbaehnle/loco/<address>/light/state`
 | Server -> Broker
-| `true`
+| `false`
 | `"ON"` oder `"OFF"` (Status von DCC-Funktion `F0` / Stirnlicht).
 
 | `hmbaehnle/loco/<address>/light/set`

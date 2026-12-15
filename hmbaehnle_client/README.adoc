@@ -1,0 +1,64 @@
+# hmbaehnle_client
+Flutter-Desktop-Client (Linux) zur Fernsteuerung von Modelleisenbahn-Anlage und Loks über MQTT
+:toc:
+:toclevels: 5
+
+## Überblick
+
+`hmbaehnle_client` verbindet sich mit einem MQTT-Broker und erkennt den `hmbaehnle_server` sowie alle konfigurierten Lokomotiven automatisch über Home Assistant MQTT Discovery gemäß [mqtt_protocoll.adoc](../common/mqtt_protocoll.adoc). Weitere Details zur Bedienoberfläche und Architektur stehen in [spec.adoc](docs/spec.adoc).
+
+## Voraussetzungen
+
+* Flutter SDK (getestet mit Flutter 3.50 / Dart 3.14)
+* Linux-Desktop-Build-Abhängigkeiten (`clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`)
+* Laufender MQTT-Broker und `hmbaehnle_server` (z. B. im `--demo`-Modus)
+
+Abhängigkeiten installieren:
+
+[source,bash]
+----
+flutter pub get
+----
+
+## Starten & Build (Linux)
+
+Im Verzeichnis `hmbaehnle_client/`:
+
+[source,bash]
+----
+flutter run -d linux
+----
+
+Release-/Debug-Build erstellen:
+
+[source,bash]
+----
+flutter build linux --debug
+# bzw.
+flutter build linux
+----
+
+## Einstellungen in der App
+
+Über das Zahnrad-Symbol in der App-Leiste lassen sich folgende Einstellungen konfigurieren und lokal speichern:
+
+* **MQTT-Broker:**
+  * *Host-Adresse* (Pflichtfeld, z. B. `127.0.0.1` oder `192.168.0.10`)
+  * *Verbindungstyp* (`TCP` oder `WebSocket`)
+  * *Port* (optional; Standard `1883` bei TCP bzw. `9001` bei WebSocket)
+  * *WebSocket-Pfad* (optional bei WebSocket, z. B. `/mqtt`)
+  * *TLS verwenden* (Standard: deaktiviert)
+  * *Benutzername & Passwort* (optional)
+  * *Discovery-Präfix* (Standard: `homeassistant`)
+* **Darstellung:**
+  * *Geschwindigkeitsanzeige*: Umschaltbar zwischen **Prozent** (Standard) und **Fahrstufe**.
+
+## Entwicklung & Tests
+
+Im Verzeichnis `hmbaehnle_client/`:
+
+[source,bash]
+----
+flutter analyze
+flutter test
+----

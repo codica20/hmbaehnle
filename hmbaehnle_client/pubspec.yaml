@@ -1,0 +1,22 @@
+name: hmbaehnle_client
+description: Flutter-Client zur Fernsteuerung von Anlage und Loks über MQTT.
+version: 0.1.0+1
+publish_to: 'none'
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  mqtt_client: ^10.14.0
+  shared_preferences: ^2.3.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

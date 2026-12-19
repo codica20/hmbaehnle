@@ -16,20 +16,25 @@ class HmBaehnleController extends ChangeNotifier {
     required ClientMqttGateway mqttGateway,
   })  : _settingsRepository = settingsRepository,
         _mqttGateway = mqttGateway {
-    _connectionSub = _mqttGateway.connectionStates.listen(_onConnectionState);
-    _messagesSub = _mqttGateway.messages.listen(_onMqttMessage);
+    _connectionSub = _mqttGateway.connectionStates
+        .listen(_onConnectionState);
+    _messagesSub =
+        _mqttGateway.messages.listen(_onMqttMessage);
   }
 
   final SettingsRepository _settingsRepository;
   final ClientMqttGateway _mqttGateway;
-  final DiscoveryAggregator _discovery = DiscoveryAggregator();
+  final DiscoveryAggregator _discovery =
+      DiscoveryAggregator();
 
   StreamSubscription<BrokerConnectionState>? _connectionSub;
   StreamSubscription<MqttIncomingMessage>? _messagesSub;
 
   ClientSettings _settings = const ClientSettings();
-  BrokerConnectionState _connectionState = BrokerConnectionState.disconnected;
-  LayoutRuntimeState _layoutState = const LayoutRuntimeState();
+  BrokerConnectionState _connectionState =
+      BrokerConnectionState.disconnected;
+  LayoutRuntimeState _layoutState =
+      const LayoutRuntimeState();
   final Map<int, LocoRuntimeState> _locoStates = {};
   final Set<String> _subscribedTopics = {};
 
@@ -39,19 +44,25 @@ class HmBaehnleController extends ChangeNotifier {
   bool _disposed = false;
 
   ClientSettings get settings => _settings;
-  BrokerConnectionState get connectionState => _connectionState;
+  BrokerConnectionState get connectionState =>
+      _connectionState;
   LayoutRuntimeState get layoutState => _layoutState;
-  CentralDeviceConfig get centralConfig => _discovery.central;
-  List<LocomotiveConfig> get locomotives => _discovery.locomotives;
+  CentralDeviceConfig get centralConfig =>
+      _discovery.central;
+  List<LocomotiveConfig> get locomotives =>
+      _discovery.locomotives;
   int? get selectedLocoAddress => _selectedLocoAddress;
   String? get errorMessage => _errorMessage;
   bool get initialized => _initialized;
 
-  bool get isConnected => _connectionState == BrokerConnectionState.connected;
+  bool get isConnected =>
+      _connectionState == BrokerConnectionState.connected;
 
-  bool get canControlLayout => isConnected && _layoutState.serverOnline;
+  bool get canControlLayout =>
+      isConnected && _layoutState.serverOnline;
 
-  bool get canControlLocos => canControlLayout && _layoutState.powerOn;
+  bool get canControlLocos =>
+      canControlLayout && _layoutState.powerOn;
 
   LocomotiveConfig? get selectedLocomotive {
     final addr = _selectedLocoAddress;
@@ -91,7 +102,8 @@ class HmBaehnleController extends ChangeNotifier {
   /// Connects (or reconnects) to the configured MQTT broker and starts discovery.
   Future<void> connect() async {
     if (!_settings.hasValidBrokerHost) {
-      _errorMessage = 'Bitte zuerst einen MQTT-Broker-Host konfigurieren.';
+      _errorMessage =
+          'Bitte zuerst einen MQTT-Broker-Host konfigurieren.';
       _notify();
       return;
     }
@@ -120,20 +132,23 @@ class HmBaehnleController extends ChangeNotifier {
   }
 
   /// Persists updated settings and reconnects if broker parameters changed.
-  Future<void> updateSettings(ClientSettings nextSettings) async {
+  Future<void> updateSettings(
+      ClientSettings nextSettings) async {
     final previous = _settings;
     await _settingsRepository.save(nextSettings);
     _settings = nextSettings;
     _notify();
 
-    final connectionChanged = !previous.hasSameBrokerConnection(nextSettings);
+    final connectionChanged =
+        !previous.hasSameBrokerConnection(nextSettings);
     if (connectionChanged) {
       if (nextSettings.hasValidBrokerHost) {
         await connect();
       } else {
         await disconnect();
       }
-    } else if (!isConnected && nextSettings.hasValidBrokerHost) {
+    } else if (!isConnected &&
+        nextSettings.hasValidBrokerHost) {
       await connect();
     }
   }
@@ -190,7 +205,8 @@ class HmBaehnleController extends ChangeNotifier {
     }
 
     final current = locoStateFor(loco.address);
-    final nextStep = (current.speedStep + delta).clamp(loco.minStep, loco.maxStep);
+    final nextStep = (current.speedStep + delta)
+        .clamp(loco.minStep, loco.maxStep);
     if (nextStep == current.speedStep) {
       return;
     }
@@ -244,10 +260,13 @@ class HmBaehnleController extends ChangeNotifier {
     }
 
     final current = locoStateFor(loco.address);
-    final nextDir = current.direction == LocoDirection.forward
-        ? LocoDirection.reverse
-        : LocoDirection.forward;
-    final payload = nextDir == LocoDirection.forward ? 'forward' : 'reverse';
+    final nextDir =
+        current.direction == LocoDirection.forward
+            ? LocoDirection.reverse
+            : LocoDirection.forward;
+    final payload = nextDir == LocoDirection.forward
+        ? 'forward'
+        : 'reverse';
     _mqttGateway.publish(
       direction.commandTopic,
       payload,
@@ -258,7 +277,8 @@ class HmBaehnleController extends ChangeNotifier {
   void _subscribeInitialTopics() {
     final prefix = _settings.effectiveDiscoveryPrefix;
     _subscribeOnce('$prefix/+/hmbaehnle/+/config');
-    _subscribeOnce('$prefix/+/hmbaehnle_+/+/config');
+    _subscribeOnce(
+        '$prefix/+/+/+/config'); //'$prefix/+/hmbaehnle_+/+/config');
     _subscribeOnce(_discovery.central.availabilityTopic);
   }
 
@@ -281,10 +301,13 @@ class HmBaehnleController extends ChangeNotifier {
         }
       }
     } else if (next == BrokerConnectionState.error) {
-      _layoutState = _layoutState.copyWith(serverOnline: false);
-      _errorMessage = _mqttGateway.lastError ?? 'Verbindungsfehler zum Broker';
+      _layoutState =
+          _layoutState.copyWith(serverOnline: false);
+      _errorMessage = _mqttGateway.lastError ??
+          'Verbindungsfehler zum Broker';
     } else if (next == BrokerConnectionState.disconnected) {
-      _layoutState = _layoutState.copyWith(serverOnline: false);
+      _layoutState =
+          _layoutState.copyWith(serverOnline: false);
     }
 
     _notify();
@@ -295,8 +318,10 @@ class HmBaehnleController extends ChangeNotifier {
     final topic = message.topic;
     final payload = message.payload;
 
-    if (topic.startsWith('$prefix/') && topic.endsWith('/config')) {
-      final result = _discovery.processMessage(topic, payload);
+    if (topic.startsWith('$prefix/') &&
+        topic.endsWith('/config')) {
+      final result =
+          _discovery.processMessage(topic, payload);
       if (result.availabilityTopic != null) {
         _subscribeOnce(result.availabilityTopic!);
       }
@@ -305,7 +330,8 @@ class HmBaehnleController extends ChangeNotifier {
       }
       if (result.changed) {
         for (final loco in _discovery.locomotives) {
-          _locoStates.putIfAbsent(loco.address, () => const LocoRuntimeState());
+          _locoStates.putIfAbsent(
+              loco.address, () => const LocoRuntimeState());
         }
         _ensureValidSelection();
         _notify();
@@ -316,15 +342,18 @@ class HmBaehnleController extends ChangeNotifier {
     final central = _discovery.central;
     final availability = central.effectiveAvailability;
     if (topic == availability.topic) {
-      final online = payload.trim() == availability.payloadAvailable;
+      final online =
+          payload.trim() == availability.payloadAvailable;
       if (_layoutState.serverOnline != online) {
-        _layoutState = _layoutState.copyWith(serverOnline: online);
+        _layoutState =
+            _layoutState.copyWith(serverOnline: online);
         _notify();
       }
       return;
     }
 
-    if (central.power != null && topic == central.power!.stateTopic) {
+    if (central.power != null &&
+        topic == central.power!.stateTopic) {
       final trimmed = payload.trim();
       final powerOn = trimmed == central.power!.stateOn
           ? true
@@ -332,7 +361,8 @@ class HmBaehnleController extends ChangeNotifier {
               ? false
               : _layoutState.powerOn;
       if (_layoutState.powerOn != powerOn) {
-        _layoutState = _layoutState.copyWith(powerOn: powerOn);
+        _layoutState =
+            _layoutState.copyWith(powerOn: powerOn);
         _notify();
       }
       return;
@@ -341,13 +371,16 @@ class HmBaehnleController extends ChangeNotifier {
     if (central.emergencyStopState != null &&
         topic == central.emergencyStopState!.stateTopic) {
       final trimmed = payload.trim();
-      final active = trimmed == central.emergencyStopState!.payloadOn
-          ? true
-          : trimmed == central.emergencyStopState!.payloadOff
-              ? false
-              : _layoutState.emergencyStopActive;
+      final active =
+          trimmed == central.emergencyStopState!.payloadOn
+              ? true
+              : trimmed ==
+                      central.emergencyStopState!.payloadOff
+                  ? false
+                  : _layoutState.emergencyStopActive;
       if (_layoutState.emergencyStopActive != active) {
-        _layoutState = _layoutState.copyWith(emergencyStopActive: active);
+        _layoutState = _layoutState.copyWith(
+            emergencyStopActive: active);
         _notify();
       }
       return;
@@ -369,12 +402,14 @@ class HmBaehnleController extends ChangeNotifier {
     final current = locoStateFor(loco.address);
     final trimmed = payload.trim();
 
-    if (loco.speed != null && topic == loco.speed!.stateTopic) {
+    if (loco.speed != null &&
+        topic == loco.speed!.stateTopic) {
       final parsed = int.tryParse(trimmed);
       if (parsed == null) {
         return false;
       }
-      final clamped = parsed.clamp(loco.minStep, loco.maxStep);
+      final clamped =
+          parsed.clamp(loco.minStep, loco.maxStep);
       final nextDirection = clamped > 0
           ? LocoDirection.forward
           : clamped < 0
@@ -391,7 +426,8 @@ class HmBaehnleController extends ChangeNotifier {
       return true;
     }
 
-    if (loco.direction != null && topic == loco.direction!.stateTopic) {
+    if (loco.direction != null &&
+        topic == loco.direction!.stateTopic) {
       final nextDir = trimmed == 'forward'
           ? LocoDirection.forward
           : trimmed == 'reverse'
@@ -400,20 +436,24 @@ class HmBaehnleController extends ChangeNotifier {
       if (nextDir == null || nextDir == current.direction) {
         return false;
       }
-      _locoStates[loco.address] = current.copyWith(direction: nextDir);
+      _locoStates[loco.address] =
+          current.copyWith(direction: nextDir);
       return true;
     }
 
-    if (loco.light != null && topic == loco.light!.stateTopic) {
+    if (loco.light != null &&
+        topic == loco.light!.stateTopic) {
       final nextLight = trimmed == loco.light!.stateOn
           ? true
           : trimmed == loco.light!.stateOff
               ? false
               : null;
-      if (nextLight == null || nextLight == current.lightOn) {
+      if (nextLight == null ||
+          nextLight == current.lightOn) {
         return false;
       }
-      _locoStates[loco.address] = current.copyWith(lightOn: nextLight);
+      _locoStates[loco.address] =
+          current.copyWith(lightOn: nextLight);
       return true;
     }
 
@@ -427,7 +467,8 @@ class HmBaehnleController extends ChangeNotifier {
       return;
     }
     if (_selectedLocoAddress == null ||
-        !list.any((loco) => loco.address == _selectedLocoAddress)) {
+        !list.any((loco) =>
+            loco.address == _selectedLocoAddress)) {
       _selectedLocoAddress = list.first.address;
     }
   }

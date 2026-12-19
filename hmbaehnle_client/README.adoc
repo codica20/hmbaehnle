@@ -65,19 +65,6 @@ flutter test
 
 ### Bugs
 
-#### Keine Loks gefunden
-
-Der Client findet keine Loks. Mit mosquitto_sub sieht man aber, dass entsprechende Topics
-wie z.B.
-  homeassistant/mqtt_discovery/number/hmbaehnle_loco_3/speed/config
-veröffentlicht werden. Der Client sieht auch die Anlage, zeigt z.B. "Anlage AN" richtig an
-bzw. lässt sie ausschalten.
-
-Zum Beispiel wird folgednde MQTT-message auf homeassistant/mqtt_discovery/number/hmbaehnle_loco_42/speed/config gesendet, führt aber zu keiner sichtbaren Reaktion des Clients:
-
-{"name":"Fahrstufe","unique_id":"hmbaehnle_loco_42_speed","default_entity_id":"number.hmbaehnle_loco_42_speed","command_topic":"hmbaehnle/loco/42/speed/set","state_topic":"hmbaehnle/loco/42/speed/state","min":-126,"max":126,"step":1,"mode":"slider","icon":"mdi:train","availability":[{"topic":"hmbaehnle/availability","payload_available":"online","payload_not_available":"offline"}],"device":{"identifiers":["hmbaehnle_loco_42"],"name":"IC-Lok","manufacturer":"HmBaehnle","model":"DCC Lokomotive (128 Fahrstufen)","via_device":"hmbaehnle_central"}}
-
-
 #### Status der Anlage fehlt
 
 Wenn der Client nach dem Server gestartet wird, bekommt er den aktuellen Status der
@@ -100,3 +87,11 @@ Da die Anlage noch eingeschaltet ist, macht diese Aussage für mich keinen Sinn.
 Wenn Client Payload auf abonnierte Topics erhält, der fehlerhaft ist und deshalb nicht verarbeitet
 wird, sollte eine Warnung geloggt werde. Diese Logs sollten auf einem Extra-Tab des Clients angeschaut
 werden können.
+
+#### Entfernen einer Lok
+
+Der Client sollte auch eine Lokomotive entfernen können. Dazu sollte ein kleiner Mülleimer-Button 
+auf der Lokseite erscheinen. Wenn man auf ihn klickt soll es eine Nachfrage geben, ob man wirklich
+die Lok von der Anlage entfernen möchten. Gegebenenfalls soll via MQTT der Server über die Entfernung 
+der Lok informiert werden. Anschließend soll sie weder in den Clients noch in möglichen HomeAssistant-Instanzen,
+die MQTT abonniert haben, mehr erscheinen.

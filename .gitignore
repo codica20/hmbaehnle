@@ -1,2 +1,5 @@
 .dart_tool/
 hmbaehnle_server/hmbaehnle.yaml
+
+# Build result
+*/build/

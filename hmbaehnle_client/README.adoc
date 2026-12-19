@@ -62,3 +62,41 @@ Im Verzeichnis `hmbaehnle_client/`:
 flutter analyze
 flutter test
 ----
+
+### Bugs
+
+#### Keine Loks gefunden
+
+Der Client findet keine Loks. Mit mosquitto_sub sieht man aber, dass entsprechende Topics
+wie z.B.
+  homeassistant/mqtt_discovery/number/hmbaehnle_loco_3/speed/config
+veröffentlicht werden. Der Client sieht auch die Anlage, zeigt z.B. "Anlage AN" richtig an
+bzw. lässt sie ausschalten.
+
+Zum Beispiel wird folgednde MQTT-message auf homeassistant/mqtt_discovery/number/hmbaehnle_loco_42/speed/config gesendet, führt aber zu keiner sichtbaren Reaktion des Clients:
+
+{"name":"Fahrstufe","unique_id":"hmbaehnle_loco_42_speed","default_entity_id":"number.hmbaehnle_loco_42_speed","command_topic":"hmbaehnle/loco/42/speed/set","state_topic":"hmbaehnle/loco/42/speed/state","min":-126,"max":126,"step":1,"mode":"slider","icon":"mdi:train","availability":[{"topic":"hmbaehnle/availability","payload_available":"online","payload_not_available":"offline"}],"device":{"identifiers":["hmbaehnle_loco_42"],"name":"IC-Lok","manufacturer":"HmBaehnle","model":"DCC Lokomotive (128 Fahrstufen)","via_device":"hmbaehnle_central"}}
+
+
+#### Status der Anlage fehlt
+
+Wenn der Client nach dem Server gestartet wird, bekommt er den aktuellen Status der
+Anlage nicht übermittelt. Daher zeigt der Client eine ausgeschaltete Anlage an. Selbst
+wenn man die Anlage anschalten will (obwohl sie angeschaltet ist), wird nur an den Server ein 
+  
+  hmbaehnle/layout/power/set ON
+
+übermittelt, aber es kommt kein State zurück (eigentlich richtig, weil sich der Zustand
+der Anlage ja nicht verändert, weil sie bereits an ist).
+
+#### Bei Notaus wird angezeigt "--- oder Anlage:EIN drücken"
+
+Da die Anlage noch eingeschaltet ist, macht diese Aussage für mich keinen Sinn.
+
+### Missing Features
+
+#### Logs für Client
+
+Wenn Client Payload auf abonnierte Topics erhält, der fehlerhaft ist und deshalb nicht verarbeitet
+wird, sollte eine Warnung geloggt werde. Diese Logs sollten auf einem Extra-Tab des Clients angeschaut
+werden können.

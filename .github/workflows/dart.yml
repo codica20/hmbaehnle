@@ -68,11 +68,11 @@ jobs:
       - name: show build directory
         run: ls -asl build/cli/linux_x64/bundle/bin
 
+      - name: rename bundle to hmbaehnle_server
+        run: mv build/cli/linux_x64/bundle build/cli/linux_x64/hmbaehnle_server
+        
       - name: tar bundle
-        run: tar -C ./build/cli/linux_x64/bundle -czvf ../hmbaehnle_server.tar.gz .
-      
-      - name: copy bundle
-        run: cp -av ../hmbaehnle_server.tar.gz ./hmbaehnle_server.tar.gz
+        run: tar -C ./build/cli/linux_x64 -czvf ./hmbaehnle_server.tar.gz hmbaehnle_server
 
       - name: Release hmbaehnle_server
         uses: softprops/action-gh-release@v3

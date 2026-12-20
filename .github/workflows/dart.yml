@@ -62,7 +62,7 @@ jobs:
         run: ls -asl
 
       - name: show build directory
-        run: ls -asl build/
+        run: ls -asl build/cli/linux_x64/bundle/bin
 
       - name: tar bundle
         run: tar -C ./build/cli/linux_x64/bundle -czvf ../hmbaehnle_server.tar.gz

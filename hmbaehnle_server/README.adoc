@@ -14,6 +14,13 @@ Kommandozeilenprogramm als Brücke zwischen Lenz LZV200 (`hmbaehnle_lenz`) und e
 dart run bin/hmbaehnle_server.dart [Optionen]
 ----
 
+oder 
+
+```bash
+build/cli/linux_x64/bundle/bin/hmbaehnle_server
+```
+
+
 [cols="2,1,4"]
 |===
 | Option | Kurzform | Beschreibung
@@ -76,4 +83,5 @@ Im Verzeichnis `hmbaehnle_server/`:
 ----
 dart analyze
 dart test
+dart build cli
 ----

@@ -1,6 +1,6 @@
 name: hmbaehnle_server
 description: CLI bridge between Lenz LZV200 (hmbaehnle_lenz) and an MQTT broker with Home Assistant Discovery.
-version: 0.1.0
+version: 0.2.0
 publish_to: none
 
 environment:

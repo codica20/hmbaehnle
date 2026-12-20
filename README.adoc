@@ -19,3 +19,6 @@ Weitere Infos finden sich u.a. in
 * link:hmbaehnle_client/README.adoc[]
 * link:hmbaehnle_server/README.adoc[]
 * link:hmbaehnle_lenz/README.adoc[]
+
+Dieses Projekt ist mein erstes Projekt, das ich im Wesentlichen mit Hilfe von Antigravity CLI von Google 
+entwickelt habe. 

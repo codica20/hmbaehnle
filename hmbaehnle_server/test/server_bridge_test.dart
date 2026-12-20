@@ -90,7 +90,7 @@ void main() {
       await central.dispose();
     });
 
-    test('publishes availability online, retained discovery, and non-retained initial states', () {
+    test('publishes availability online, retained discovery, and retained initial states', () {
       final online = mqtt.published.where((m) => m.topic == 'hmbaehnle/availability');
       expect(online.single.payload, equals('online'));
       expect(online.single.retain, isTrue);
@@ -101,7 +101,7 @@ void main() {
 
       final states = mqtt.published.where((m) => m.topic.endsWith('/state')).toList();
       expect(states, hasLength(8)); // 2 layout + 3*2 locos
-      expect(states.every((m) => !m.retain), isTrue);
+      expect(states.every((m) => m.retain), isTrue);
 
       expect(mqtt.subscriptions, containsAll([
         'hmbaehnle/layout/power/set',
@@ -127,7 +127,7 @@ void main() {
       );
       expect(
         mqtt.published.where((m) => m.topic == 'hmbaehnle/loco/3/speed/state').last.retain,
-        isFalse,
+        isTrue,
       );
 
       // Reverse speed clamped from -99 to -14
@@ -188,10 +188,11 @@ void main() {
       // Emergency stop: halts loco 42, keeps light ON, sets emergency_stop/state ON
       mqtt.simulateIncoming('hmbaehnle/layout/emergency_stop/set', 'PRESS');
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(
-        mqtt.published.where((m) => m.topic == 'hmbaehnle/layout/emergency_stop/state').last.payload,
-        equals('ON'),
-      );
+      final estopMsg = mqtt.published
+          .where((m) => m.topic == 'hmbaehnle/layout/emergency_stop/state')
+          .last;
+      expect(estopMsg.payload, equals('ON'));
+      expect(estopMsg.retain, isTrue);
       expect(
         mqtt.published.where((m) => m.topic == 'hmbaehnle/loco/42/speed/state').last.payload,
         equals('0'),
@@ -209,10 +210,11 @@ void main() {
       // Power OFF / ON
       mqtt.simulateIncoming('hmbaehnle/layout/power/set', 'OFF');
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(
-        mqtt.published.where((m) => m.topic == 'hmbaehnle/layout/power/state').last.payload,
-        equals('OFF'),
-      );
+      final powerMsg = mqtt.published
+          .where((m) => m.topic == 'hmbaehnle/layout/power/state')
+          .last;
+      expect(powerMsg.payload, equals('OFF'));
+      expect(powerMsg.retain, isTrue);
 
       // Clean stop publishes offline availability
       await bridge.stop();

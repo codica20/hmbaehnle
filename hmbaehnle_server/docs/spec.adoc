@@ -83,7 +83,7 @@ locomotives:
 4. **Home-Assistant-Discovery publizieren:**
    * Alle Discovery-Payloads für `hmbaehnle_central` (`power`, `emergency_stop`, `emergency_stop_state`) und alle konfigurierten Loks (`speed`, `direction`, `light`) mit `retain = true` publizieren.
 5. **Initialzustände & Subscriptions:**
-   * Aktuelle `.../state`-Topics (`retain = false`) publizieren.
+   * Aktuelle `.../state`-Topics (`retain = true`) publizieren.
    * Alle `.../set`-Topics der Anlage und Loks abonnieren (`QoS 1`).
 
 ### Befehlsverarbeitung & Synchronisation
@@ -94,7 +94,7 @@ locomotives:
   * `loco/<addr>/speed/set` (Integer) -> Clamping auf `[-max, +max]`; Vorzeichen bestimmt Richtung (bei `0` bleibt letzte Richtung erhalten); Betrag bestimmt Fahrstufe; setzt bei Wert `!= 0` einen aktiven Nothalt-Status zurück auf `OFF`.
   * `loco/<addr>/direction/set` (`forward` / `reverse`) -> wechselt Fahrtrichtung; bei `speed != 0` wird das Vorzeichen der Geschwindigkeit konsistent angepasst.
   * `loco/<addr>/light/set` (`ON` / `OFF`) -> schaltet `F0` (Stirnlicht).
-* Eingehende Events aus `LenzCentral.centralStateStream` und `LenzCentral.locoStateStream` (auch von externen Handreglern) aktualisieren den lokalen Zustand und publizieren geänderte Werte als `.../state` (`retain = false`).
+* Eingehende Events aus `LenzCentral.centralStateStream` und `LenzCentral.locoStateStream` (auch von externen Handreglern) aktualisieren den lokalen Zustand und publizieren geänderte Werte als `.../state` (`retain = true`).
 
 ### Sauberes Beenden (Shutdown)
 

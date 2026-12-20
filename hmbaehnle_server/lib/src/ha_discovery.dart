@@ -132,7 +132,7 @@ class HaDiscoveryBuilder {
 
     return [
       DiscoveryMessage(
-        topic: topics.discoveryConfig('number', nodeId, 'speed'),
+        topic: topics.discoveryConfig('number', centralNodeId, 'loco_${addr}_speed'),
         payload: {
           'name': 'Fahrstufe',
           'unique_id': '${nodeId}_speed',
@@ -149,7 +149,7 @@ class HaDiscoveryBuilder {
         },
       ),
       DiscoveryMessage(
-        topic: topics.discoveryConfig('select', nodeId, 'direction'),
+        topic: topics.discoveryConfig('select', centralNodeId, 'loco_${addr}_direction'),
         payload: {
           'name': 'Richtung',
           'unique_id': '${nodeId}_direction',
@@ -163,7 +163,7 @@ class HaDiscoveryBuilder {
         },
       ),
       DiscoveryMessage(
-        topic: topics.discoveryConfig('switch', nodeId, 'light'),
+        topic: topics.discoveryConfig('switch', centralNodeId, 'loco_${addr}_light'),
         payload: {
           'name': 'Licht (F0)',
           'unique_id': '${nodeId}_light',

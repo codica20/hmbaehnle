@@ -24,7 +24,7 @@ Das Protokoll verfolgt zwei Ziele:
 * **Qualitätsmerkmale (QoS & Retain):**
   * **Discovery-Payloads (`.../config`):** `QoS 1`, `retain = true`
   * **Availability (`.../availability`):** `QoS 1`, `retain = true`
-  * **Status-Topics (`.../state`):** `QoS 1`, `retain = false`
+  * **Status-Topics (`.../state`):** `QoS 1`, `retain = true`
   * **Befehls-Topics (`.../set`):** `QoS 1`, `retain = false` (Befehle dürfen bei Reconnect nie erneut ausgeführt werden!)
 
 ---
@@ -53,7 +53,7 @@ Alle operativen Topics des HmBaehnle-Servers liegen unter dem Basis-Präfix `hmb
 
 | `hmbaehnle/layout/power/state`
 | Server -> Broker
-| `false`
+| `true`
 | `"ON"` (Gleisspannung ein / Normalbetrieb) oder `"OFF"` (Gleisspannung aus)
 
 | `hmbaehnle/layout/power/set`
@@ -68,7 +68,7 @@ Alle operativen Topics des HmBaehnle-Servers liegen unter dem Basis-Präfix `hmb
 
 | `hmbaehnle/layout/emergency_stop/state`
 | Server -> Broker
-| `false`
+| `true`
 | `"ON"` (Nothalt aktiv, XpressNet `0x81 0x00`) oder `"OFF"` (Normalzustand)
 |===
 
@@ -82,7 +82,7 @@ Jede Lok aus `hmbaehnle.yaml` wird über ihre eindeutige DCC-Decoder-Adresse `<a
 
 | `hmbaehnle/loco/<address>/speed/state`
 | Server -> Broker
-| `false`
+| `true`
 | Aktuelle Fahrstufe als Ganzzahl-String mit Vorzeichen (`"-<max>"` bis `"+<max>"`, z. B. `"-14"` .. `"14"`). `0` = Halt, `> 0` = Vorwärts, `< 0` = Rückwärts.
 
 | `hmbaehnle/loco/<address>/speed/set`
@@ -92,7 +92,7 @@ Jede Lok aus `hmbaehnle.yaml` wird über ihre eindeutige DCC-Decoder-Adresse `<a
 
 | `hmbaehnle/loco/<address>/direction/state`
 | Server -> Broker
-| `false`
+| `true`
 | `"forward"` oder `"reverse"`. Zeigt die aktive Fahrtrichtung bzw. bei Fahrstufe `0` die Richtung des Stirnlichts (F0).
 
 | `hmbaehnle/loco/<address>/direction/set`
@@ -102,7 +102,7 @@ Jede Lok aus `hmbaehnle.yaml` wird über ihre eindeutige DCC-Decoder-Adresse `<a
 
 | `hmbaehnle/loco/<address>/light/state`
 | Server -> Broker
-| `false`
+| `true`
 | `"ON"` oder `"OFF"` (Status von DCC-Funktion `F0` / Stirnlicht).
 
 | `hmbaehnle/loco/<address>/light/set`
@@ -274,7 +274,7 @@ Topic: `<discovery_prefix>/binary_sensor/hmbaehnle/emergency_stop_state/config`
 
 #### 1. Geschwindigkeit / Fahrstufe (`number`)
 
-Topic: `<discovery_prefix>/number/hmbaehnle_loco_3/speed/config`
+Topic: `<discovery_prefix>/number/hmbaehnle/loco_3_speed/config`
 
 [source,json]
 ----
@@ -308,7 +308,7 @@ Topic: `<discovery_prefix>/number/hmbaehnle_loco_3/speed/config`
 
 #### 2. Fahrtrichtung / Lichtrichtung (`select`)
 
-Topic: `<discovery_prefix>/select/hmbaehnle_loco_3/direction/config`
+Topic: `<discovery_prefix>/select/hmbaehnle/loco_3_direction/config`
 
 [source,json]
 ----
@@ -339,7 +339,7 @@ Topic: `<discovery_prefix>/select/hmbaehnle_loco_3/direction/config`
 
 #### 3. Stirnlicht F0 (`switch`)
 
-Topic: `<discovery_prefix>/switch/hmbaehnle_loco_3/light/config`
+Topic: `<discovery_prefix>/switch/hmbaehnle/loco_3_light/config`
 
 [source,json]
 ----
@@ -376,11 +376,11 @@ Topic: `<discovery_prefix>/switch/hmbaehnle_loco_3/light/config`
 ## Ablauf im HmBaehnle-Client (Discovery & Berechnung)
 
 1. Client verbindet sich mit dem konfigurierten MQTT-Broker.
-2. Client abonniert `<discovery_prefix>/+/hmbaehnle/+/config` und `<discovery_prefix>/+/hmbaehnle_+/+/config` (Standard-`<discovery_prefix>`: `homeassistant`) sowie `hmbaehnle/availability`.
+2. Client abonniert `<discovery_prefix>/+/hmbaehnle/+/config` (Standard-`<discovery_prefix>`: `homeassistant`) sowie `hmbaehnle/availability`.
 3. Aus den empfangenen Discovery-Nachrichten (gefiltert auf `device.manufacturer == "HmBaehnle"`) baut der Client automatisch auf:
    * Die **Anlagensteuerung** über `hmbaehnle_central` (`power`, `emergency_stop`, `emergency_stop_state`)
    * Die **Lokliste** über alle `hmbaehnle_loco_<address>`-Geräte mit `device.name`, den jeweiligen Command-/State-Topics und `max` (aus `number.max`)
-4. Client abonniert die gefundenen `state_topic`s.
+4. Client abonniert die gefundenen `state_topic`s (und erhält über `retain = true` unmittelbar den aktuellen Anlagen- und Lokstatus).
 5. **Anzeige der Geschwindigkeit:**
    * Im Modus **Prozent (Standard)**: `prozent = round((fahrstufe / max) * 100)` (z. B. `-100 %` .. `+100 %`).
    * Im Modus **Fahrstufe**: direkte Anzeige von `fahrstufe` (z. B. `-14` .. `+14`).

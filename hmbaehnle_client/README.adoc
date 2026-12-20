@@ -65,18 +65,18 @@ flutter analyze
 flutter test
 ----
 
+### Migration: Alte retained Discovery-Topics entfernen
+
+Frühere Versionen von `hmbaehnle_server` haben Lok-Discovery-Nachrichten unter `<discovery_prefix>/<component>/hmbaehnle_loco_<adresse>/<rolle>/config` statt unter `<discovery_prefix>/<component>/hmbaehnle/loco_<adresse>_<rolle>/config` publiziert. Falls auf einem bestehenden MQTT-Broker noch alte retained Messages liegen, können sie einmalig mit leerem Payload entfernt werden (Beispiel für Lok-Adresse `3` auf `127.0.0.1`):
+
+[source,bash]
+----
+mosquitto_pub -h 127.0.0.1 -r -n -t 'homeassistant/number/hmbaehnle_loco_3/speed/config'
+mosquitto_pub -h 127.0.0.1 -r -n -t 'homeassistant/select/hmbaehnle_loco_3/direction/config'
+mosquitto_pub -h 127.0.0.1 -r -n -t 'homeassistant/switch/hmbaehnle_loco_3/light/config'
+----
+
 ### Bugs
-
-#### Status der Anlage fehlt
-
-Wenn der Client nach dem Server gestartet wird, bekommt er den aktuellen Status der
-Anlage nicht übermittelt. Daher zeigt der Client eine ausgeschaltete Anlage an. Selbst
-wenn man die Anlage anschalten will (obwohl sie angeschaltet ist), wird nur an den Server ein 
-  
-  hmbaehnle/layout/power/set ON
-
-übermittelt, aber es kommt kein State zurück (eigentlich richtig, weil sich der Zustand
-der Anlage ja nicht verändert, weil sie bereits an ist).
 
 #### Bei Notaus wird angezeigt "--- oder Anlage:EIN drücken"
 

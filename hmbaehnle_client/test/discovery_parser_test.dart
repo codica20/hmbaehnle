@@ -105,7 +105,7 @@ void main() {
 
       // Arrive out of order: loco 42 light first, then loco 3 speed, etc.
       aggregator.processMessage(
-        'homeassistant/switch/hmbaehnle_loco_42/light/config',
+        'homeassistant/switch/hmbaehnle/loco_42_light/config',
         jsonEncode({
           'unique_id': 'hmbaehnle_loco_42_light',
           'command_topic': 'hmbaehnle/loco/42/light/set',
@@ -119,7 +119,7 @@ void main() {
       );
 
       aggregator.processMessage(
-        'homeassistant/number/hmbaehnle_loco_42/speed/config',
+        'homeassistant/number/hmbaehnle/loco_42_speed/config',
         jsonEncode({
           'unique_id': 'hmbaehnle_loco_42_speed',
           'command_topic': 'hmbaehnle/loco/42/speed/set',
@@ -135,7 +135,7 @@ void main() {
       );
 
       aggregator.processMessage(
-        'homeassistant/number/hmbaehnle_loco_3/speed/config',
+        'homeassistant/number/hmbaehnle/loco_3_speed/config',
         jsonEncode({
           'unique_id': 'hmbaehnle_loco_3_speed',
           'command_topic': 'hmbaehnle/loco/3/speed/set',
@@ -151,7 +151,7 @@ void main() {
       );
 
       aggregator.processMessage(
-        'homeassistant/select/hmbaehnle_loco_3/direction/config',
+        'homeassistant/select/hmbaehnle/loco_3_direction/config',
         jsonEncode({
           'unique_id': 'hmbaehnle_loco_3_direction',
           'command_topic': 'hmbaehnle/loco/3/direction/set',

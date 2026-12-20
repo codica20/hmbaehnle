@@ -131,7 +131,7 @@ Future<void> _publishStandardDiscovery(_FakeMqttGateway mqtt) async {
     }),
   );
   mqtt.emitMessage(
-    'homeassistant/number/hmbaehnle_loco_3/speed/config',
+    'homeassistant/number/hmbaehnle/loco_3_speed/config',
     jsonEncode({
       'unique_id': 'hmbaehnle_loco_3_speed',
       'command_topic': 'hmbaehnle/loco/3/speed/set',
@@ -146,7 +146,7 @@ Future<void> _publishStandardDiscovery(_FakeMqttGateway mqtt) async {
     }),
   );
   mqtt.emitMessage(
-    'homeassistant/select/hmbaehnle_loco_3/direction/config',
+    'homeassistant/select/hmbaehnle/loco_3_direction/config',
     jsonEncode({
       'unique_id': 'hmbaehnle_loco_3_direction',
       'command_topic': 'hmbaehnle/loco/3/direction/set',
@@ -159,7 +159,7 @@ Future<void> _publishStandardDiscovery(_FakeMqttGateway mqtt) async {
     }),
   );
   mqtt.emitMessage(
-    'homeassistant/switch/hmbaehnle_loco_3/light/config',
+    'homeassistant/switch/hmbaehnle/loco_3_light/config',
     jsonEncode({
       'unique_id': 'hmbaehnle_loco_3_light',
       'command_topic': 'hmbaehnle/loco/3/light/set',
@@ -190,9 +190,8 @@ void main() {
 
     expect(
       mqtt.subscribedTopics,
-      containsAll([
+      equals([
         'homeassistant/+/hmbaehnle/+/config',
-        'homeassistant/+/hmbaehnle_+/+/config',
         'hmbaehnle/availability',
       ]),
     );
@@ -306,5 +305,32 @@ void main() {
     );
     expect(mqtt.lastConnectSettings, isNull);
     expect(controller.settings.speedDisplayMode, SpeedDisplayMode.step);
+  });
+
+  test('applies retained layout and emergency stop states on late join', () async {
+    final repo = _FakeSettingsRepository(
+      const ClientSettings(host: '127.0.0.1'),
+    );
+    final mqtt = _FakeMqttGateway();
+    final controller = HmBaehnleController(
+      settingsRepository: repo,
+      mqttGateway: mqtt,
+    );
+    addTearDown(controller.dispose);
+
+    await controller.initialize();
+    await _publishStandardDiscovery(mqtt);
+
+    // Simulate broker immediately delivering retained messages after subscribe
+    mqtt.emitMessage('hmbaehnle/availability', 'online');
+    mqtt.emitMessage('hmbaehnle/layout/power/state', 'ON');
+    mqtt.emitMessage('hmbaehnle/layout/emergency_stop/state', 'ON');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.layoutState.serverOnline, isTrue);
+    expect(controller.layoutState.powerOn, isTrue);
+    expect(controller.layoutState.emergencyStopActive, isTrue);
+    expect(controller.canControlLayout, isTrue);
+    expect(controller.canControlLocos, isTrue);
   });
 }

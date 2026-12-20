@@ -34,7 +34,7 @@ void main() {
       expect(estop['payload_press'], equals('PRESS'));
 
       final loco3Speed =
-          byTopic['ha_custom/number/hmbaehnle_loco_3/speed/config']!;
+          byTopic['ha_custom/number/hmbaehnle/loco_3_speed/config']!;
       expect(loco3Speed['min'], equals(-14));
       expect(loco3Speed['max'], equals(14));
       expect(loco3Speed['step'], equals(1));
@@ -44,12 +44,12 @@ void main() {
       );
 
       final iceSpeed =
-          byTopic['ha_custom/number/hmbaehnle_loco_42/speed/config']!;
+          byTopic['ha_custom/number/hmbaehnle/loco_42_speed/config']!;
       expect(iceSpeed['min'], equals(-126));
       expect(iceSpeed['max'], equals(126));
 
       final iceDir =
-          byTopic['ha_custom/select/hmbaehnle_loco_42/direction/config']!;
+          byTopic['ha_custom/select/hmbaehnle/loco_42_direction/config']!;
       expect(iceDir['options'], equals(['forward', 'reverse']));
     });
   });

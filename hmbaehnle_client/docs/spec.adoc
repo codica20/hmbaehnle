@@ -32,7 +32,6 @@ Die Einstellungen werden lokal auf dem Gerät gespeichert (z. B. über `shared_p
 * Beim Start (falls Broker-Host gespeichert ist) bzw. nach dem Speichern der Einstellungen verbindet sich der Client mit dem MQTT-Broker.
 * Der Client abonniert:
   * `<discovery_prefix>/+/hmbaehnle/+/config`
-  * `<discovery_prefix>/+/hmbaehnle_+/+/config`
   * `hmbaehnle/availability` (zur Anzeige, ob der HmBaehnle-Server `online` oder `offline` ist)
 * Alle Payloads mit `device.manufacturer == "HmBaehnle"` werden ausgewertet:
   * **`hmbaehnle_central`:** liefert `power` (`switch`), `emergency_stop` (`button`) und `emergency_stop_state` (`binary_sensor`).

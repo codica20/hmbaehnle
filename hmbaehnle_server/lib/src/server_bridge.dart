@@ -189,7 +189,7 @@ class ServerBridge {
       return;
     }
     _lastPublishedStates[topic] = payload;
-    mqtt.publish(topic, payload, retain: false);
+    mqtt.publish(topic, payload, retain: true);
   }
 
   void _onMqttMessage(MqttIncomingMessage message) {

@@ -277,8 +277,6 @@ class HmBaehnleController extends ChangeNotifier {
   void _subscribeInitialTopics() {
     final prefix = _settings.effectiveDiscoveryPrefix;
     _subscribeOnce('$prefix/+/hmbaehnle/+/config');
-    _subscribeOnce(
-        '$prefix/+/+/+/config'); //'$prefix/+/hmbaehnle_+/+/config');
     _subscribeOnce(_discovery.central.availabilityTopic);
   }
 

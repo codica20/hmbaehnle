@@ -17,6 +17,10 @@ jobs:
   build_hmbaehnle_server:
     runs-on: ubuntu-latest
 
+    # TODO: move upload release asset to a different job
+    permissions:
+      contents: write
+
     defaults:
       run:
         working-directory: ./hmbaehnle_server

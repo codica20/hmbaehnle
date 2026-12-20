@@ -10,9 +10,11 @@ on:
     branches: [ "main" ]
     paths:
       - hmbaehnle_server/**
+    tags:
+      - "v*.*.*"
 
 jobs:
-  build:
+  build_hmbaehnle_server:
     runs-on: ubuntu-latest
 
     defaults:
@@ -55,3 +57,12 @@ jobs:
 
       - name: build cli
         run: dart build cli
+
+      - name: tar bundle
+        run: tar -C build/cli/linux_x64/bundle -czvf ../hmbaehnle_server.tar.gz
+
+      - name: Release hmbaehnle_server
+        uses: softprops/action-gh-release@v3
+        with: 
+          files: ./hmbaehnle_server.tar.gz
+        

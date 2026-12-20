@@ -58,8 +58,14 @@ jobs:
       - name: build cli
         run: dart build cli
 
+      - name: show directory
+        run: ls -asl
+
+      - name: show build directory
+        run: ls -asl build/
+
       - name: tar bundle
-        run: tar -C build/cli/linux_x64/bundle -czvf ../hmbaehnle_server.tar.gz
+        run: tar -C ./build/cli/linux_x64/bundle -czvf ../hmbaehnle_server.tar.gz
 
       - name: Release hmbaehnle_server
         uses: softprops/action-gh-release@v3

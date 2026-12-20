@@ -7,12 +7,30 @@ class DiscoveryUpdateResult {
   const DiscoveryUpdateResult({
     this.changed = false,
     this.newStateTopics = const [],
+    this.removedStateTopics = const [],
+    this.removedLocoAddresses = const [],
     this.availabilityTopic,
   });
 
   final bool changed;
   final List<String> newStateTopics;
+  final List<String> removedStateTopics;
+  final List<int> removedLocoAddresses;
   final String? availabilityTopic;
+}
+
+class _DiscoveredEntityRef {
+  const _DiscoveredEntityRef({
+    required this.isCentral,
+    required this.role,
+    this.locoAddress,
+    this.stateTopic,
+  });
+
+  final bool isCentral;
+  final String role;
+  final int? locoAddress;
+  final String? stateTopic;
 }
 
 /// Parses and aggregates Home Assistant MQTT Discovery payloads for `HmBaehnle`.
@@ -25,6 +43,7 @@ class DiscoveryAggregator {
   CentralDeviceConfig _central = const CentralDeviceConfig();
   final Map<int, LocomotiveConfig> _locomotives = {};
   final Set<String> _knownStateTopics = {};
+  final Map<String, _DiscoveredEntityRef> _topicToEntity = {};
 
   CentralDeviceConfig get central => _central;
 
@@ -38,13 +57,14 @@ class DiscoveryAggregator {
     _central = const CentralDeviceConfig();
     _locomotives.clear();
     _knownStateTopics.clear();
+    _topicToEntity.clear();
   }
 
   /// Processes a single retained or live discovery config payload.
   DiscoveryUpdateResult processMessage(String topic, String payload) {
     final trimmed = payload.trim();
     if (trimmed.isEmpty) {
-      return const DiscoveryUpdateResult();
+      return _removeEntityByTopic(topic);
     }
 
     final Object? decoded;
@@ -76,6 +96,7 @@ class DiscoveryAggregator {
 
     if (identifiers.contains(centralIdentifier)) {
       final updated = _applyCentralEntity(
+        topic,
         decoded,
         uniqueId: uniqueId,
         objectId: objectId,
@@ -94,6 +115,7 @@ class DiscoveryAggregator {
       final locoName =
           _stringOrNull(device['name']) ?? 'Lok $locoAddress';
       final updated = _applyLocoEntity(
+        topic,
         decoded,
         address: locoAddress,
         locoName: locoName,
@@ -112,7 +134,71 @@ class DiscoveryAggregator {
     return const DiscoveryUpdateResult();
   }
 
+  DiscoveryUpdateResult _removeEntityByTopic(String topic) {
+    final ref = _topicToEntity.remove(topic);
+    if (ref == null) {
+      return const DiscoveryUpdateResult();
+    }
+
+    final removedLocoAddresses = <int>[];
+    if (ref.isCentral) {
+      switch (ref.role) {
+        case 'power':
+          _central = _central.copyWith(clearPower: true);
+        case 'emergency_stop':
+          _central = _central.copyWith(clearEmergencyStop: true);
+        case 'emergency_stop_state':
+          _central = _central.copyWith(clearEmergencyStopState: true);
+      }
+    } else if (ref.locoAddress != null) {
+      final address = ref.locoAddress!;
+      final existing = _locomotives[address];
+      if (existing != null) {
+        final updated = switch (ref.role) {
+          'speed' => existing.copyWith(clearSpeed: true),
+          'direction' => existing.copyWith(clearDirection: true),
+          'light' => existing.copyWith(clearLight: true),
+          _ => existing,
+        };
+        if (updated.isEmpty) {
+          _locomotives.remove(address);
+          removedLocoAddresses.add(address);
+        } else {
+          _locomotives[address] = updated;
+        }
+      }
+    }
+
+    final removedStateTopics = <String>[];
+    final stateTopic = ref.stateTopic;
+    if (stateTopic != null &&
+        stateTopic.isNotEmpty &&
+        !_isStateTopicStillUsed(stateTopic)) {
+      _knownStateTopics.remove(stateTopic);
+      removedStateTopics.add(stateTopic);
+    }
+
+    return DiscoveryUpdateResult(
+      changed: true,
+      removedStateTopics: removedStateTopics,
+      removedLocoAddresses: removedLocoAddresses,
+    );
+  }
+
+  bool _isStateTopicStillUsed(String topic) {
+    if (_central.stateTopics.contains(topic)) {
+      return true;
+    }
+    for (final loco in _locomotives.values) {
+      if (loco.stateTopics.contains(topic)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   bool _applyCentralEntity(
+    String topic,
     Map<String, dynamic> json, {
     required String uniqueId,
     required String? objectId,
@@ -123,6 +209,11 @@ class DiscoveryAggregator {
       final entity = _parseSwitch(json, availability);
       if (entity == null) return false;
       _central = _central.copyWith(power: entity);
+      _topicToEntity[topic] = _DiscoveredEntityRef(
+        isCentral: true,
+        role: 'power',
+        stateTopic: entity.stateTopic,
+      );
       _recordTopic(entity.stateTopic, newStateTopics);
       return true;
     }
@@ -131,6 +222,10 @@ class DiscoveryAggregator {
       final entity = _parseButton(json, availability);
       if (entity == null) return false;
       _central = _central.copyWith(emergencyStop: entity);
+      _topicToEntity[topic] = const _DiscoveredEntityRef(
+        isCentral: true,
+        role: 'emergency_stop',
+      );
       return true;
     }
 
@@ -138,6 +233,11 @@ class DiscoveryAggregator {
       final entity = _parseBinarySensor(json, availability);
       if (entity == null) return false;
       _central = _central.copyWith(emergencyStopState: entity);
+      _topicToEntity[topic] = _DiscoveredEntityRef(
+        isCentral: true,
+        role: 'emergency_stop_state',
+        stateTopic: entity.stateTopic,
+      );
       _recordTopic(entity.stateTopic, newStateTopics);
       return true;
     }
@@ -146,6 +246,7 @@ class DiscoveryAggregator {
   }
 
   bool _applyLocoEntity(
+    String topic,
     Map<String, dynamic> json, {
     required int address,
     required String locoName,
@@ -161,6 +262,12 @@ class DiscoveryAggregator {
       final entity = _parseNumber(json, availability);
       if (entity == null) return false;
       _locomotives[address] = existing.copyWith(name: locoName, speed: entity);
+      _topicToEntity[topic] = _DiscoveredEntityRef(
+        isCentral: false,
+        role: 'speed',
+        locoAddress: address,
+        stateTopic: entity.stateTopic,
+      );
       _recordTopic(entity.stateTopic, newStateTopics);
       return true;
     }
@@ -170,6 +277,12 @@ class DiscoveryAggregator {
       if (entity == null) return false;
       _locomotives[address] =
           existing.copyWith(name: locoName, direction: entity);
+      _topicToEntity[topic] = _DiscoveredEntityRef(
+        isCentral: false,
+        role: 'direction',
+        locoAddress: address,
+        stateTopic: entity.stateTopic,
+      );
       _recordTopic(entity.stateTopic, newStateTopics);
       return true;
     }
@@ -178,6 +291,12 @@ class DiscoveryAggregator {
       final entity = _parseSwitch(json, availability);
       if (entity == null) return false;
       _locomotives[address] = existing.copyWith(name: locoName, light: entity);
+      _topicToEntity[topic] = _DiscoveredEntityRef(
+        isCentral: false,
+        role: 'light',
+        locoAddress: address,
+        stateTopic: entity.stateTopic,
+      );
       _recordTopic(entity.stateTopic, newStateTopics);
       return true;
     }

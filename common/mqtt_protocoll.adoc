@@ -162,6 +162,8 @@ Allgemeines Topic-Schema:
 
 Alle Discovery-Nachrichten werden beim Start des Servers mit `retain = true` publiziert.
 
+Wird eine Lok aus `hmbaehnle.yaml` entfernt und der Server neu gestartet, gleicht der Server beim Verbindungsaufbau die vorhandenen retained Discovery-Topics (`<discovery_prefix>/+/hmbaehnle/+/config`) und Lok-Status-Topics (`<base_topic>/loco/+/+/state`) mit der aktuellen Konfiguration ab. Nicht mehr vorhandene Topics werden mit **leerer Payload (`""`) und `retain = true`** gelöscht, sodass Home Assistant und laufende HmBaehnle-Clients die entfernte Lok automatisch ausblenden und künftige Clients sie nicht mehr empfangen.
+
 ### Gemeinsame Device-Identifikation für Clients
 
 Damit *HmBaehnle-Clients* die Geräte und Entitäten eindeutig erkennen können (auch wenn noch andere Smart-Home-Geräte auf demselben MQTT-Broker liegen), enthalten alle Discovery-Payloads:

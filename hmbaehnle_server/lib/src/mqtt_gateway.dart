@@ -11,10 +11,12 @@ class MqttIncomingMessage {
   const MqttIncomingMessage({
     required this.topic,
     required this.payload,
+    this.retain = false,
   });
 
   final String topic;
   final String payload;
+  final bool retain;
 }
 
 /// Abstract MQTT client interface to decouple [ServerBridge] from `mqtt_client`.
@@ -33,6 +35,8 @@ abstract interface class MqttGateway {
   void publish(String topic, String payload, {bool retain = false});
 
   void subscribe(String topic);
+
+  void unsubscribe(String topic);
 }
 
 /// Production [MqttGateway] backed by `package:mqtt_client`.
@@ -136,7 +140,11 @@ class MqttClientGateway implements MqttGateway {
           );
           if (!_messagesController.isClosed) {
             _messagesController.add(
-              MqttIncomingMessage(topic: event.topic, payload: text),
+              MqttIncomingMessage(
+                topic: event.topic,
+                payload: text,
+                retain: message.header?.retain ?? false,
+              ),
             );
           }
         }
@@ -179,5 +187,10 @@ class MqttClientGateway implements MqttGateway {
   @override
   void subscribe(String topic) {
     _client.subscribe(topic, MqttQos.atLeastOnce);
+  }
+
+  @override
+  void unsubscribe(String topic) {
+    _client.unsubscribe(topic);
   }
 }

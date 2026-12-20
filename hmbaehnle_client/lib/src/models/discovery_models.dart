@@ -143,13 +143,20 @@ class CentralDeviceConfig {
 
   CentralDeviceConfig copyWith({
     SwitchEntityConfig? power,
+    bool clearPower = false,
     ButtonEntityConfig? emergencyStop,
+    bool clearEmergencyStop = false,
     BinarySensorEntityConfig? emergencyStopState,
+    bool clearEmergencyStopState = false,
   }) {
     return CentralDeviceConfig(
-      power: power ?? this.power,
-      emergencyStop: emergencyStop ?? this.emergencyStop,
-      emergencyStopState: emergencyStopState ?? this.emergencyStopState,
+      power: clearPower ? null : (power ?? this.power),
+      emergencyStop: clearEmergencyStop
+          ? null
+          : (emergencyStop ?? this.emergencyStop),
+      emergencyStopState: clearEmergencyStopState
+          ? null
+          : (emergencyStopState ?? this.emergencyStopState),
     );
   }
 }
@@ -180,18 +187,23 @@ class LocomotiveConfig {
         if (light != null && light!.stateTopic.isNotEmpty) light!.stateTopic,
       ];
 
+  bool get isEmpty => speed == null && direction == null && light == null;
+
   LocomotiveConfig copyWith({
     String? name,
     NumberEntityConfig? speed,
+    bool clearSpeed = false,
     SelectEntityConfig? direction,
+    bool clearDirection = false,
     SwitchEntityConfig? light,
+    bool clearLight = false,
   }) {
     return LocomotiveConfig(
       address: address,
       name: name ?? this.name,
-      speed: speed ?? this.speed,
-      direction: direction ?? this.direction,
-      light: light ?? this.light,
+      speed: clearSpeed ? null : (speed ?? this.speed),
+      direction: clearDirection ? null : (direction ?? this.direction),
+      light: clearLight ? null : (light ?? this.light),
     );
   }
 }

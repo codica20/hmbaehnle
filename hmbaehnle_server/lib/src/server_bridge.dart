@@ -14,6 +14,8 @@ class ServerBridge {
     required this.central,
     required this.mqtt,
     this.onLog,
+    this.staleCleanupIdleTimeout = const Duration(milliseconds: 300),
+    this.staleCleanupMaxWait = const Duration(seconds: 2),
   })  : topics = MqttTopics(
           baseTopic: config.mqtt.baseTopic,
           discoveryPrefix: config.mqtt.discoveryPrefix,
@@ -34,10 +36,14 @@ class ServerBridge {
   final MqttGateway mqtt;
   final MqttTopics topics;
   final void Function(String message)? onLog;
+  final Duration staleCleanupIdleTimeout;
+  final Duration staleCleanupMaxWait;
 
   final Map<int, LocoConfig> _locosByAddress;
   final Map<int, LocoState> _locoStates = <int, LocoState>{};
   final Map<String, String> _lastPublishedStates = <String, String>{};
+  final Set<String> _observedRetainedDiscoveryTopics = <String>{};
+  final Set<String> _observedRetainedStateTopics = <String>{};
 
   late final HaDiscoveryBuilder _discoveryBuilder = HaDiscoveryBuilder(topics);
 
@@ -47,7 +53,13 @@ class ServerBridge {
   StreamSubscription<MqttIncomingMessage>? _mqttSub;
   StreamSubscription<void>? _reconnectSub;
 
+  Completer<void>? _cleanupCompleter;
+  Timer? _cleanupIdleTimer;
+  Timer? _cleanupMaxTimer;
+
   Future<void> _commandQueue = Future<void>.value();
+  bool _collectingStaleTopics = false;
+  bool _syncInProgress = false;
   bool _running = false;
   bool _stopping = false;
 
@@ -71,9 +83,11 @@ class ServerBridge {
     await mqtt.connect();
 
     _mqttSub = mqtt.messages.listen(_onMqttMessage);
-    _reconnectSub = mqtt.onReconnected.listen((_) => _syncToMqtt());
+    _reconnectSub = mqtt.onReconnected.listen((_) {
+      unawaited(_syncToMqtt());
+    });
 
-    _syncToMqtt();
+    await _syncToMqtt();
     _running = true;
   }
 
@@ -100,21 +114,130 @@ class ServerBridge {
     }
   }
 
-  void _syncToMqtt() {
-    mqtt.publish(topics.availability, 'online', retain: true);
-
-    for (final entry in _discoveryBuilder.buildAll(config.locomotives)) {
-      mqtt.publish(entry.topic, entry.toJsonString(), retain: true);
+  Future<void> _syncToMqtt() async {
+    if (_stopping || _syncInProgress || !mqtt.isConnected) {
+      return;
     }
+    _syncInProgress = true;
+    try {
+      mqtt.publish(topics.availability, 'online', retain: true);
 
-    _publishCentralStates(_centralState, force: true);
-    for (final loco in config.locomotives) {
-      final state = _locoStates[loco.address]!;
-      _publishLocoStates(state, force: true);
+      final discoveryEntries = _discoveryBuilder.buildAll(config.locomotives);
+      final expectedDiscoveryTopics = {
+        for (final entry in discoveryEntries) entry.topic,
+      };
+      final expectedStateTopics = <String>{
+        topics.layoutPowerState,
+        topics.layoutEmergencyStopState,
+        for (final loco in config.locomotives) ...[
+          topics.locoSpeedState(loco.address),
+          topics.locoDirectionState(loco.address),
+          topics.locoLightState(loco.address),
+        ],
+      };
+
+      await _cleanupStaleRetainedTopics(
+        expectedDiscoveryTopics: expectedDiscoveryTopics,
+        expectedStateTopics: expectedStateTopics,
+      );
+
+      if (_stopping || !mqtt.isConnected) {
+        return;
+      }
+
+      for (final entry in discoveryEntries) {
+        mqtt.publish(entry.topic, entry.toJsonString(), retain: true);
+      }
+
+      _publishCentralStates(_centralState, force: true);
+      for (final loco in config.locomotives) {
+        final state = _locoStates[loco.address]!;
+        _publishLocoStates(state, force: true);
+      }
+
+      _subscribeCommandTopics();
+    } finally {
+      _syncInProgress = false;
     }
-
-    _subscribeCommandTopics();
   }
+
+  Future<void> _cleanupStaleRetainedTopics({
+    required Set<String> expectedDiscoveryTopics,
+    required Set<String> expectedStateTopics,
+  }) async {
+    final discoveryWildcard = '${topics.discoveryPrefix}/+/hmbaehnle/+/config';
+    final locoStateWildcard = '${topics.baseTopic}/loco/+/+/state';
+
+    _observedRetainedDiscoveryTopics.clear();
+    _observedRetainedStateTopics.clear();
+    _collectingStaleTopics = true;
+    final completer = Completer<void>();
+    _cleanupCompleter = completer;
+
+    _cleanupMaxTimer = Timer(staleCleanupMaxWait, _finishStaleCollection);
+    _resetCleanupIdleTimer();
+
+    mqtt.subscribe(discoveryWildcard);
+    mqtt.subscribe(locoStateWildcard);
+
+    try {
+      await completer.future;
+    } finally {
+      _cancelCleanupTimers();
+      _cleanupCompleter = null;
+      _collectingStaleTopics = false;
+      if (mqtt.isConnected) {
+        mqtt.unsubscribe(discoveryWildcard);
+        mqtt.unsubscribe(locoStateWildcard);
+      }
+    }
+
+    if (_stopping || !mqtt.isConnected) {
+      return;
+    }
+
+    for (final topic in _observedRetainedDiscoveryTopics) {
+      if (!expectedDiscoveryTopics.contains(topic)) {
+        onLog?.call('Removing stale retained discovery topic: $topic');
+        mqtt.publish(topic, '', retain: true);
+      }
+    }
+    for (final topic in _observedRetainedStateTopics) {
+      if (!expectedStateTopics.contains(topic)) {
+        onLog?.call('Removing stale retained state topic: $topic');
+        _lastPublishedStates.remove(topic);
+        mqtt.publish(topic, '', retain: true);
+      }
+    }
+  }
+
+  void _resetCleanupIdleTimer() {
+    _cleanupIdleTimer?.cancel();
+    _cleanupIdleTimer = Timer(staleCleanupIdleTimeout, _finishStaleCollection);
+  }
+
+  void _finishStaleCollection() {
+    _cancelCleanupTimers();
+    final completer = _cleanupCompleter;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
+    }
+  }
+
+  void _cancelCleanupTimers() {
+    _cleanupIdleTimer?.cancel();
+    _cleanupIdleTimer = null;
+    _cleanupMaxTimer?.cancel();
+    _cleanupMaxTimer = null;
+  }
+
+  bool _isCleanupDiscoveryTopic(String topic) =>
+      topic.startsWith('${topics.discoveryPrefix}/') &&
+      topic.endsWith('/config');
+
+  bool _isCleanupLocoStateTopic(String topic) =>
+      topic.startsWith('${topics.baseTopic}/loco/') &&
+      topic.endsWith('/state');
 
   void _subscribeCommandTopics() {
     mqtt.subscribe(topics.layoutPowerSet);
@@ -194,6 +317,24 @@ class ServerBridge {
 
   void _onMqttMessage(MqttIncomingMessage message) {
     if (_stopping) {
+      return;
+    }
+    if (_isCleanupDiscoveryTopic(message.topic)) {
+      if (_collectingStaleTopics &&
+          message.retain &&
+          message.payload.isNotEmpty) {
+        _observedRetainedDiscoveryTopics.add(message.topic);
+        _resetCleanupIdleTimer();
+      }
+      return;
+    }
+    if (_isCleanupLocoStateTopic(message.topic)) {
+      if (_collectingStaleTopics &&
+          message.retain &&
+          message.payload.isNotEmpty) {
+        _observedRetainedStateTopics.add(message.topic);
+        _resetCleanupIdleTimer();
+      }
       return;
     }
     _commandQueue = _commandQueue.then((_) => _handleMqttCommand(message)).catchError(
@@ -300,6 +441,7 @@ class ServerBridge {
     }
     _stopping = true;
     _running = false;
+    _finishStaleCollection();
 
     await _commandQueue;
     await _reconnectSub?.cancel();

@@ -20,6 +20,8 @@ class _FakeMqttGateway implements MqttGateway {
 
   final List<_PublishedMessage> published = <_PublishedMessage>[];
   final Set<String> subscriptions = <String>{};
+  final List<String> unsubscribed = <String>[];
+  void Function(String topic)? onSubscribe;
 
   bool _connected = false;
 
@@ -50,10 +52,19 @@ class _FakeMqttGateway implements MqttGateway {
   @override
   void subscribe(String topic) {
     subscriptions.add(topic);
+    onSubscribe?.call(topic);
   }
 
-  void simulateIncoming(String topic, String payload) {
-    _messages.add(MqttIncomingMessage(topic: topic, payload: payload));
+  @override
+  void unsubscribe(String topic) {
+    unsubscribed.add(topic);
+    subscriptions.remove(topic);
+  }
+
+  void simulateIncoming(String topic, String payload, {bool retain = false}) {
+    _messages.add(
+      MqttIncomingMessage(topic: topic, payload: payload, retain: retain),
+    );
   }
 
   Future<void> dispose() async {
@@ -221,6 +232,123 @@ void main() {
       final lastAvail = mqtt.published.where((m) => m.topic == 'hmbaehnle/availability').last;
       expect(lastAvail.payload, equals('offline'));
       expect(lastAvail.retain, isTrue);
+    });
+  });
+
+  group('ServerBridge stale retained topic cleanup', () {
+    test('clears stale retained loco discovery and state topics on start', () async {
+      const config = ServerConfig(
+        lenz: LenzConfig(host: 'demo'),
+        mqtt: MqttConfig(host: '127.0.0.1'),
+        locomotives: [
+          LocoConfig(name: 'BR 218', address: 3, speedSteps: SpeedSteps.steps14),
+        ],
+      );
+      final central = DemoLenzCentral(locomotives: config.locomotives);
+      final mqtt = _FakeMqttGateway();
+      mqtt.onSubscribe = (topic) {
+        if (topic == 'homeassistant/+/hmbaehnle/+/config') {
+          // Existing configured central & loco 3 (must be kept)
+          mqtt.simulateIncoming(
+            'homeassistant/switch/hmbaehnle/power/config',
+            '{"unique_id":"hmbaehnle_central_power"}',
+            retain: true,
+          );
+          mqtt.simulateIncoming(
+            'homeassistant/number/hmbaehnle/loco_3_speed/config',
+            '{"unique_id":"hmbaehnle_loco_3_speed"}',
+            retain: true,
+          );
+          // Removed loco 99 (must be cleared)
+          mqtt.simulateIncoming(
+            'homeassistant/number/hmbaehnle/loco_99_speed/config',
+            '{"unique_id":"hmbaehnle_loco_99_speed"}',
+            retain: true,
+          );
+          mqtt.simulateIncoming(
+            'homeassistant/select/hmbaehnle/loco_99_direction/config',
+            '{"unique_id":"hmbaehnle_loco_99_direction"}',
+            retain: true,
+          );
+          // Non-retained message must NOT trigger deletion
+          mqtt.simulateIncoming(
+            'homeassistant/number/hmbaehnle/loco_77_speed/config',
+            '{"unique_id":"hmbaehnle_loco_77_speed"}',
+            retain: false,
+          );
+        } else if (topic == 'hmbaehnle/loco/+/+/state') {
+          mqtt.simulateIncoming(
+            'hmbaehnle/loco/3/speed/state',
+            '0',
+            retain: true,
+          );
+          mqtt.simulateIncoming(
+            'hmbaehnle/loco/99/speed/state',
+            '5',
+            retain: true,
+          );
+          mqtt.simulateIncoming(
+            'hmbaehnle/loco/99/light/state',
+            'ON',
+            retain: true,
+          );
+          mqtt.simulateIncoming(
+            'hmbaehnle/loco/77/speed/state',
+            '2',
+            retain: false,
+          );
+        }
+      };
+
+      final bridge = ServerBridge(
+        config: config,
+        central: central,
+        mqtt: mqtt,
+        staleCleanupIdleTimeout: const Duration(milliseconds: 20),
+        staleCleanupMaxWait: const Duration(milliseconds: 200),
+      );
+      await bridge.start();
+      addTearDown(() async {
+        await bridge.stop();
+        await mqtt.dispose();
+        await central.dispose();
+      });
+
+      expect(
+        mqtt.unsubscribed,
+        containsAll([
+          'homeassistant/+/hmbaehnle/+/config',
+          'hmbaehnle/loco/+/+/state',
+        ]),
+      );
+
+      final cleared = mqtt.published
+          .where((m) => m.payload.isEmpty && m.retain)
+          .map((m) => m.topic)
+          .toSet();
+      expect(
+        cleared,
+        equals({
+          'homeassistant/number/hmbaehnle/loco_99_speed/config',
+          'homeassistant/select/hmbaehnle/loco_99_direction/config',
+          'hmbaehnle/loco/99/speed/state',
+          'hmbaehnle/loco/99/light/state',
+        }),
+      );
+
+      // Configured loco 3 and central power must NOT be cleared
+      expect(
+        cleared,
+        isNot(contains('homeassistant/switch/hmbaehnle/power/config')),
+      );
+      expect(
+        cleared,
+        isNot(contains('homeassistant/number/hmbaehnle/loco_3_speed/config')),
+      );
+      expect(
+        cleared,
+        isNot(contains('hmbaehnle/loco/3/speed/state')),
+      );
     });
   });
 }

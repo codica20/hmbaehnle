@@ -80,9 +80,13 @@ locomotives:
 3. **MQTT-Verbindung herstellen:**
    * Last Will and Testament (LWT) auf `<base_topic>/availability` mit Payload `"offline"` (`retain = true`, `QoS 1`) registrieren.
    * Nach Connect `<base_topic>/availability` = `"online"` (`retain = true`) publizieren.
-4. **Home-Assistant-Discovery publizieren:**
+4. **Abgleich & Bereinigung veralteter retained Topics:**
+   * Temporär `<discovery_prefix>/+/hmbaehnle/+/config` und `<base_topic>/loco/+/+/state` abonnieren und vorhandene retained Nachrichten in einem kurzen Sammelfenster erfassen.
+   * Temporäre Subscriptions per `unsubscribe` beenden.
+   * Alle retained Discovery- und Lok-Status-Topics, die nicht mehr zur aktuellen Konfiguration gehören (z. B. entfernte oder umadressierte Loks), mit leerer Payload (`""`) und `retain = true` löschen.
+5. **Home-Assistant-Discovery publizieren:**
    * Alle Discovery-Payloads für `hmbaehnle_central` (`power`, `emergency_stop`, `emergency_stop_state`) und alle konfigurierten Loks (`speed`, `direction`, `light`) mit `retain = true` publizieren.
-5. **Initialzustände & Subscriptions:**
+6. **Initialzustände & Subscriptions:**
    * Aktuelle `.../state`-Topics (`retain = true`) publizieren.
    * Alle `.../set`-Topics der Anlage und Loks abonnieren (`QoS 1`).
 

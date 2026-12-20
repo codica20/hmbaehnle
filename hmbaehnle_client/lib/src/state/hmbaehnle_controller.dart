@@ -287,6 +287,13 @@ class HmBaehnleController extends ChangeNotifier {
     _mqttGateway.subscribe(topic);
   }
 
+  void _unsubscribeTopic(String topic) {
+    if (topic.isEmpty || !_subscribedTopics.remove(topic)) {
+      return;
+    }
+    _mqttGateway.unsubscribe(topic);
+  }
+
   void _onConnectionState(BrokerConnectionState next) {
     final previous = _connectionState;
     _connectionState = next;
@@ -325,6 +332,12 @@ class HmBaehnleController extends ChangeNotifier {
       }
       for (final stateTopic in result.newStateTopics) {
         _subscribeOnce(stateTopic);
+      }
+      for (final stateTopic in result.removedStateTopics) {
+        _unsubscribeTopic(stateTopic);
+      }
+      for (final addr in result.removedLocoAddresses) {
+        _locoStates.remove(addr);
       }
       if (result.changed) {
         for (final loco in _discovery.locomotives) {

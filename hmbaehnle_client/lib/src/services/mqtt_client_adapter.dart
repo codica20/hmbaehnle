@@ -174,6 +174,16 @@ class MqttClientAdapter implements ClientMqttGateway {
   }
 
   @override
+  void unsubscribe(String topic) {
+    final client = _client;
+    if (client == null ||
+        client.connectionStatus?.state != MqttConnectionState.connected) {
+      return;
+    }
+    client.unsubscribe(topic);
+  }
+
+  @override
   void publish(String topic, String payload, {bool retain = false}) {
     final client = _client;
     if (client == null ||

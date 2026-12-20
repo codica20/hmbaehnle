@@ -28,6 +28,8 @@ abstract interface class ClientMqttGateway {
 
   void subscribe(String topic);
 
+  void unsubscribe(String topic);
+
   void publish(String topic, String payload, {bool retain = false});
 
   Future<void> dispose();

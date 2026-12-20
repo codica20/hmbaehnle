@@ -92,3 +92,87 @@ Alle Home-Assistant-Discovery-Topics des Servers verwenden einheitlich die `node
 
 1. **Client-Zustand vor erstem Status:** Minimaler Fix (kein zusätzlicher Zustand „unbekannt“).
 2. **Alte retained Discovery-Topics:** Beispielhafter `mosquitto_pub`-Befehl zum einmaligen Entfernen in [README.adoc](README.adoc) aufgenommen.
+
+---
+
+## Teil 3: Veraltete Loks nach Änderung von `hmbaehnle.yaml` entfernen
+
+### Ursache / Problemstellung
+- Durch `retain = true` bleiben Discovery-Messages (`<prefix>/<component>/hmbaehnle/loco_<addr>_<rolle>/config`) und Status-Messages (`<base>/loco/<addr>/speed|direction|light/state`) im MQTT-Broker erhalten, auch wenn eine Lok aus `hmbaehnle.yaml` entfernt und der Server neu gestartet wird.
+- **`hmbaehnle_server`** kennt beim Start derzeit nicht, welche Loks *vorher* auf dem Broker retained lagen, und löscht deren Topics daher nicht.
+- **Home Assistant** entfernt eine Entität bzw. ein Gerät automatisch, sobald auf dem zugehörigen `.../config`-Topic eine **leere Payload (`""`) mit `retain = true`** eingeht.
+- **`hmbaehnle_client`** ignoriert leere Discovery-Payloads aktuell stillschweigend in [discovery_parser.dart](lib/src/services/discovery_parser.dart#L45-L48) und bietet weder `unsubscribe(...)` noch das Entfernen von Loks/Entitäten aus `_locomotives`, `_locoStates` und `_subscribedTopics`.
+
+> Hinweis: Die Passage **„Entfernen einer Lok“** (Mülleimer-Button im Client) wurde aus [README.adoc](README.adoc) entfernt, da Loks über `hmbaehnle.yaml` + Server-Neustart verwaltet werden.
+
+### Empfohlenes Vorgehen: Broker-Abgleich beim Server-Start (ohne lokale Zustandsdatei)
+
+Da alle Discovery-Topics die einheitliche `node_id = hmbaehnle` nutzen und alle Lok-Status unter `<base>/loco/<addr>/+/state` liegen, kann der Server den bisherigen Broker-Stand direkt beim Verbindungsaufbau abgleichen:
+
+1. **Start-/Reconnect-Reihenfolge in `ServerBridge._syncToMqtt()`:**
+   1. `availability = "online"` (`retain: true`) publizieren.
+   2. Ziel-Sets aus der aktuellen `config.locomotives` bilden:
+      - `expectedDiscoveryTopics`: alle Topics aus `_discoveryBuilder.buildAll(config.locomotives)`
+      - `expectedStateTopics`: alle aktuellen `layout/*`- und `loco/<addr>/*`-State-Topics
+   3. Temporär abonnieren (bevor die neuen Discovery-/State-Nachrichten gesendet werden):
+      - `<discoveryPrefix>/+/hmbaehnle/+/config`
+      - `<baseTopic>/loco/+/+/state`
+   4. Während eines kurzen Sammelfensters (z. B. `SUBACK` abwarten, dann kurzes Idle-Timeout von ~250–500 ms nach der letzten Nachricht, da MQTT 3.1.1 keinen expliziten End-of-Retained-Marker besitzt) alle empfangenen **retained** Topics einsammeln.
+   5. Temporäre Subscriptions per `unsubscribe(...)` wieder kündigen.
+   6. Jedes eingesammelte retained Topic, das **nicht** in `expectedDiscoveryTopics` bzw. `expectedStateTopics` enthalten ist, mit **leerer Payload `""` und `retain: true`** löschen.
+   7. Erst danach die aktuellen Discovery-Messages (`retain: true`), die aktuellen `.../state`-Werte (`force: true, retain: true`) und die `.../set`-Subscriptions ausführen.
+
+   - Funktioniert auch nach Adressänderung einer Lok (alte Adresse wird entfernt, neue publiziert), nach Löschen lokaler Dateien oder beim Umzug auf einen anderen Host.
+   - Kein Risiko, eigene neue Nachrichten versehentlich zu löschen, da zuerst aufgeräumt und `unsubscribe`d wird.
+   - *Hinweis:* Alte Topics aus der Zeit vor `node_id = hmbaehnle` (`.../hmbaehnle_loco_<addr>/...`) werden bewusst nicht per breitem Wildcard gescannt, sondern einmalig gemäß Migrationshinweis in [README.adoc](README.adoc) bereinigt.
+
+### Erforderliche Änderungen (Checkliste)
+
+#### 1. Protokoll & Spezifikationen
+- [x] In [mqtt_protocoll.adoc](../common/mqtt_protocoll.adoc) dokumentieren, dass entfernte Loks beim Server-Start/-Sync durch eine **leere Payload (`""`) mit `retain = true`** auf dem jeweiligen `.../config`-Topic (für Home Assistant & Clients) sowie auf den zugehörigen `.../state`-Topics entfernt werden.
+- [x] In [hmbaehnle_server/docs/spec.adoc](../hmbaehnle_server/docs/spec.adoc) den Bereinigungsschritt in der Startsequenz ergänzen.
+
+#### 2. Server (`hmbaehnle_server/`)
+- [x] In [mqtt_gateway.dart](../hmbaehnle_server/lib/src/mqtt_gateway.dart):
+  - `MqttIncomingMessage` um `final bool retain;` erweitern (aus `message.header?.retain ?? false`), damit der Abgleich gezielt retained Messages behandelt.
+  - `void unsubscribe(String topic);` zum Interface `MqttGateway` und zu `MqttClientGateway` hinzufügen.
+  - Optional: konfigurierbare kurze Wartezeit bzw. `Future<void>`-Signal für das Sammelfenster bereitstellen (im Unit-Test deterministisch steuerbar).
+- [x] In [server_bridge.dart](../hmbaehnle_server/lib/src/server_bridge.dart):
+  - `_syncToMqtt()` um den temporären Broker-Abgleich (`<discoveryPrefix>/+/hmbaehnle/+/config` und `<baseTopic>/loco/+/+/state`) erweitern.
+  - Veraltete Discovery- und State-Topics mit `mqtt.publish(topic, '', retain: true)` löschen (und aus `_lastPublishedStates` entfernen).
+  - Beachten: `_onMqttMessage` darf während des Sammelfensters die Discovery-/State-Topics nicht als unbekannte Command-Topics loggen/verarbeiten.
+  - Auch beim Löschen in `_syncToMqtt()` sicherstellen, dass `ServerBridge.stop()` laufende Sammelfenster sauber abbrechen kann.
+- [x] Tests in [server_bridge_test.dart](../hmbaehnle_server/test/server_bridge_test.dart) ergänzen:
+  - Broker liefert beim Start eine veraltete retained Lok-Discovery-Message (z. B. Lok `99`) sowie deren `.../state`-Topics → Server publiziert `""` mit `retain = true` auf genau diese Topics und lässt aktuelle Loks sowie Zentral-Topics unberührt.
+  - Nicht-retained Nachrichten während des Sammelfensters werden nicht fälschlich gelöscht.
+  - Temporäre Subscriptions werden per `unsubscribe(...)` wieder abgemeldet.
+  - Adressänderung einer Lok (z. B. `3` → `5`) löscht `3` und publiziert `5`.
+
+#### 3. Client (`hmbaehnle_client/`)
+- [x] In [discovery_models.dart](lib/src/models/discovery_models.dart):
+  - `copyWith` von `LocomotiveConfig` (und optional `CentralDeviceConfig`) um Clear-Flags ergänzen (z. B. `clearSpeed`, `clearDirection`, `clearLight`), damit einzelne Entitäten auf `null` zurückgesetzt werden können.
+- [x] In [discovery_parser.dart](lib/src/services/discovery_parser.dart):
+  - Interne Zuordnungstabelle (z. B. `Map<String, _EntityRef> _topicToEntity`) pflegen, die jedem verarbeiteten Discovery-`config`-Topic die zugehörige Entität (`address`, Rolle, `stateTopic`) zuordnet — nötig, weil eine leere Payload kein JSON mit `device.identifiers` / `unique_id` mehr enthält.
+  - Bei `trimmed.isEmpty` in `processMessage(topic, payload)` den Eintrag in `_topicToEntity` nachschlagen, die entsprechende Entität entfernen, `_knownStateTopics` bereinigen und die Lok komplett aus `_locomotives` löschen, sobald keine Entität (`speed`, `direction`, `light`) mehr vorhanden ist.
+  - `DiscoveryUpdateResult` um `removedStateTopics` (und optional `removedLocoAddresses`) erweitern.
+- [x] In [mqtt_gateway.dart](lib/src/services/mqtt_gateway.dart) und [mqtt_client_adapter.dart](lib/src/services/mqtt_client_adapter.dart):
+  - `void unsubscribe(String topic);` ergänzen.
+- [x] In [hmbaehnle_controller.dart](lib/src/state/hmbaehnle_controller.dart):
+  - Auf `result.removedStateTopics` mit `_mqttGateway.unsubscribe(topic)` und `_subscribedTopics.remove(topic)` reagieren (damit entfernte Topics auch bei einem Reconnect nicht wieder abonniert werden).
+  - Für entfernte Lok-Adressen `_locoStates.remove(address)` ausführen (verhindert veraltete Laufzeitwerte, falls die Adresse später neu angelegt wird).
+  - `_ensureValidSelection()` sorgt nach dem Entfernen automatisch dafür, dass bei gelöschter aktiver Lok eine verbleibende Lok (oder `null`) ausgewählt wird.
+- [x] Tests ergänzen:
+  - In [discovery_parser_test.dart](test/discovery_parser_test.dart): Leere Payload auf einem bekannten Lok-`config`-Topic entfernt die Entität; sind alle Entitäten entfernt, verschwindet die Lok aus `locomotives` und `removedStateTopics` enthält die zugehörigen State-Topics. Leere Payloads für unbekannte Topics werden sicher ignoriert.
+  - In [hmbaehnle_controller_test.dart](test/hmbaehnle_controller_test.dart): Live-Löschung einer Lok (inkl. aktuell ausgewählter Lok) ruft `unsubscribe` auf, entfernt die Lok aus `locomotives` und `_locoStates`, wählt ggf. eine andere Lok aus und abonniert die alten Topics nach einem Reconnect nicht erneut.
+
+#### 4. Verifikation
+- [ ] Automatisierte Tests:
+  - `dart analyze && dart test` in `hmbaehnle_server/`
+  - `flutter analyze && flutter test` in `hmbaehnle_client/`
+- [ ] Manueller End-to-End-Test:
+  1. Server mit Loks A und B starten; beide erscheinen in `hmbaehnle_client` und Home Assistant.
+  2. Lok B aus `hmbaehnle.yaml` entfernen und Server neu starten.
+  3. Bereits laufender `hmbaehnle_client` zeigt sofort nur noch Lok A.
+  4. Neu gestarteter `hmbaehnle_client` zeigt ebenfalls nur noch Lok A.
+  5. Home Assistant entfernt die Entitäten/das Gerät von Lok B.
+  6. Kontrolle auf dem Broker (z. B. `mosquitto_sub -v -t 'homeassistant/+/hmbaehnle/+/config' -W 2` und `mosquitto_sub -v -t 'hmbaehnle/loco/#' -W 2`): keine retained Reste von Lok B mehr vorhanden.

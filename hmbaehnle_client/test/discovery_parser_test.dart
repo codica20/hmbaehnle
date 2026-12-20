@@ -191,5 +191,59 @@ void main() {
         isFalse,
       );
     });
+
+    test('removes loco entities and locomotive on empty config payloads', () {
+      final aggregator = DiscoveryAggregator();
+
+      aggregator.processMessage(
+        'homeassistant/number/hmbaehnle/loco_3_speed/config',
+        jsonEncode({
+          'unique_id': 'hmbaehnle_loco_3_speed',
+          'command_topic': 'hmbaehnle/loco/3/speed/set',
+          'state_topic': 'hmbaehnle/loco/3/speed/state',
+          'min': -14,
+          'max': 14,
+          'device': {
+            'identifiers': ['hmbaehnle_loco_3'],
+            'name': 'BR 218',
+            'manufacturer': 'HmBaehnle',
+          },
+        }),
+      );
+      aggregator.processMessage(
+        'homeassistant/switch/hmbaehnle/loco_3_light/config',
+        jsonEncode({
+          'unique_id': 'hmbaehnle_loco_3_light',
+          'command_topic': 'hmbaehnle/loco/3/light/set',
+          'state_topic': 'hmbaehnle/loco/3/light/state',
+          'device': {
+            'identifiers': ['hmbaehnle_loco_3'],
+            'name': 'BR 218',
+            'manufacturer': 'HmBaehnle',
+          },
+        }),
+      );
+      expect(aggregator.locomotives, hasLength(1));
+
+      final removeSpeed = aggregator.processMessage(
+        'homeassistant/number/hmbaehnle/loco_3_speed/config',
+        '',
+      );
+      expect(removeSpeed.changed, isTrue);
+      expect(removeSpeed.removedStateTopics, ['hmbaehnle/loco/3/speed/state']);
+      expect(removeSpeed.removedLocoAddresses, isEmpty);
+      expect(aggregator.locomotives, hasLength(1));
+      expect(aggregator.locomotives.single.speed, isNull);
+      expect(aggregator.locomotives.single.light, isNotNull);
+
+      final removeLight = aggregator.processMessage(
+        'homeassistant/switch/hmbaehnle/loco_3_light/config',
+        '   ',
+      );
+      expect(removeLight.changed, isTrue);
+      expect(removeLight.removedStateTopics, ['hmbaehnle/loco/3/light/state']);
+      expect(removeLight.removedLocoAddresses, [3]);
+      expect(aggregator.locomotives, isEmpty);
+    });
   });
 }

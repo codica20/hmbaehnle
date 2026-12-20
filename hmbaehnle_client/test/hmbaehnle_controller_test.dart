@@ -38,6 +38,7 @@ class _FakeMqttGateway implements ClientMqttGateway {
 
   BrokerConnectionState _state = BrokerConnectionState.disconnected;
   final List<String> subscribedTopics = [];
+  final List<String> unsubscribedTopics = [];
   final List<_PublishedRecord> published = [];
   ClientSettings? lastConnectSettings;
 
@@ -69,6 +70,16 @@ class _FakeMqttGateway implements ClientMqttGateway {
   @override
   void subscribe(String topic) {
     subscribedTopics.add(topic);
+  }
+
+  @override
+  void unsubscribe(String topic) {
+    unsubscribedTopics.add(topic);
+  }
+
+  void emitConnectionState(BrokerConnectionState state) {
+    _state = state;
+    _connController.add(state);
   }
 
   @override
@@ -332,5 +343,75 @@ void main() {
     expect(controller.layoutState.emergencyStopActive, isTrue);
     expect(controller.canControlLayout, isTrue);
     expect(controller.canControlLocos, isTrue);
+  });
+
+  test('removes locomotive, unsubscribes, and skips removed topics on reconnect', () async {
+    final repo = _FakeSettingsRepository(
+      const ClientSettings(host: '127.0.0.1'),
+    );
+    final mqtt = _FakeMqttGateway();
+    final controller = HmBaehnleController(
+      settingsRepository: repo,
+      mqttGateway: mqtt,
+    );
+    addTearDown(controller.dispose);
+
+    await controller.initialize();
+    await _publishStandardDiscovery(mqtt);
+
+    // Add a second locomotive (42)
+    mqtt.emitMessage(
+      'homeassistant/number/hmbaehnle/loco_42_speed/config',
+      jsonEncode({
+        'unique_id': 'hmbaehnle_loco_42_speed',
+        'command_topic': 'hmbaehnle/loco/42/speed/set',
+        'state_topic': 'hmbaehnle/loco/42/speed/state',
+        'min': -126,
+        'max': 126,
+        'device': {
+          'identifiers': ['hmbaehnle_loco_42'],
+          'name': 'ICE 3',
+          'manufacturer': 'HmBaehnle',
+        },
+      }),
+    );
+    mqtt.emitMessage('hmbaehnle/loco/3/speed/state', '7');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.selectedLocoAddress, 3);
+    expect(controller.locoStateFor(3).speedStep, 7);
+
+    // Server removes loco 3 by publishing empty retained discovery payloads
+    mqtt.emitMessage('homeassistant/number/hmbaehnle/loco_3_speed/config', '');
+    mqtt.emitMessage('homeassistant/select/hmbaehnle/loco_3_direction/config', '');
+    mqtt.emitMessage('homeassistant/switch/hmbaehnle/loco_3_light/config', '');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.locomotives.map((l) => l.address), [42]);
+    expect(controller.selectedLocoAddress, 42);
+    expect(controller.locoStateFor(3).speedStep, 0);
+    expect(
+      mqtt.unsubscribedTopics,
+      containsAll([
+        'hmbaehnle/loco/3/speed/state',
+        'hmbaehnle/loco/3/direction/state',
+        'hmbaehnle/loco/3/light/state',
+      ]),
+    );
+
+    // Removed topics must not be resubscribed after reconnect
+    mqtt.subscribedTopics.clear();
+    mqtt.emitConnectionState(BrokerConnectionState.reconnecting);
+    mqtt.emitConnectionState(BrokerConnectionState.connected);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(
+      mqtt.subscribedTopics,
+      isNot(contains('hmbaehnle/loco/3/speed/state')),
+    );
+    expect(
+      mqtt.subscribedTopics,
+      contains('hmbaehnle/loco/42/speed/state'),
+    );
   });
 }

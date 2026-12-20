@@ -89,11 +89,3 @@ Da die Anlage noch eingeschaltet ist, macht diese Aussage für mich keinen Sinn.
 Wenn Client Payload auf abonnierte Topics erhält, der fehlerhaft ist und deshalb nicht verarbeitet
 wird, sollte eine Warnung geloggt werde. Diese Logs sollten auf einem Extra-Tab des Clients angeschaut
 werden können.
-
-#### Entfernen einer Lok
-
-Der Client sollte auch eine Lokomotive entfernen können. Dazu sollte ein kleiner Mülleimer-Button 
-auf der Lokseite erscheinen. Wenn man auf ihn klickt soll es eine Nachfrage geben, ob man wirklich
-die Lok von der Anlage entfernen möchten. Gegebenenfalls soll via MQTT der Server über die Entfernung 
-der Lok informiert werden. Anschließend soll sie weder in den Clients noch in möglichen HomeAssistant-Instanzen,
-die MQTT abonniert haben, mehr erscheinen.

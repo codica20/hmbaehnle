@@ -118,4 +118,48 @@ void main() {
     expect(lightToggled, isFalse);
     expect(directionToggled, isFalse);
   });
+
+  testWidgets('places speed buttons below light toggle and shows keyboard tooltips', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LocoControlPanel(
+            locomotive: loco,
+            locoState: const LocoRuntimeState(),
+            speedDisplayMode: SpeedDisplayMode.percent,
+            canControlLocos: true,
+            disabledReason: null,
+            onStepSpeed: (_) {},
+            onToggleLight: () {},
+            onToggleDirection: () {},
+          ),
+        ),
+      ),
+    );
+
+    final lightTop =
+        tester.getTopLeft(find.byKey(const ValueKey('light-toggle-button'))).dy;
+    final minusTop =
+        tester.getTopLeft(find.byKey(const ValueKey('speed-minus-button'))).dy;
+    final plusTop =
+        tester.getTopLeft(find.byKey(const ValueKey('speed-plus-button'))).dy;
+
+    expect(lightTop, lessThan(minusTop));
+    expect(lightTop, lessThan(plusTop));
+
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Tooltip && w.message == 'Langsamer / Rückwärts (Taste: -)',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Tooltip && w.message == 'Schneller / Vorwärts (Taste: +)',
+      ),
+      findsOneWidget,
+    );
+  });
 }

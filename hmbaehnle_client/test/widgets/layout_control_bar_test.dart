@@ -74,4 +74,30 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('emergency-stop-button')));
     expect(estopPressed, 0);
   });
+
+  testWidgets('shows keyboard shortcut tooltip on NOTAUS button', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LayoutControlBar(
+            connectionState: BrokerConnectionState.connected,
+            layoutState: const LayoutRuntimeState(serverOnline: true, powerOn: true),
+            canControlLayout: true,
+            hasPowerControl: true,
+            hasEmergencyStop: true,
+            onTogglePower: () {},
+            onEmergencyStop: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Tooltip && w.message == 'Notaus auslösen (Taste: Leertaste)',
+      ),
+      findsOneWidget,
+    );
+  });
 }

@@ -75,35 +75,38 @@ class LayoutControlBar extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
-                    ElevatedButton.icon(
-                      key: const ValueKey('emergency-stop-button'),
-                      onPressed: canControlLayout && hasEmergencyStop
-                          ? onEmergencyStop
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(180, 56),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 14,
+                    Tooltip(
+                      message: 'Notaus auslösen (Taste: Leertaste)',
+                      child: ElevatedButton.icon(
+                        key: const ValueKey('emergency-stop-button'),
+                        onPressed: canControlLayout && hasEmergencyStop
+                            ? onEmergencyStop
+                            : null,
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(180, 56),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 14,
+                          ),
+                          backgroundColor: Colors.red.shade700,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor:
+                              Colors.red.shade200.withValues(alpha: 0.45),
+                          disabledForegroundColor:
+                              Colors.white.withValues(alpha: 0.7),
+                          elevation: 3,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        backgroundColor: Colors.red.shade700,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor:
-                            Colors.red.shade200.withValues(alpha: 0.45),
-                        disabledForegroundColor:
-                            Colors.white.withValues(alpha: 0.7),
-                        elevation: 3,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.dangerous_outlined, size: 26),
-                      label: const Text(
-                        'NOTAUS',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.0,
+                        icon: const Icon(Icons.dangerous_outlined, size: 26),
+                        label: const Text(
+                          'NOTAUS',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.0,
+                          ),
                         ),
                       ),
                     ),

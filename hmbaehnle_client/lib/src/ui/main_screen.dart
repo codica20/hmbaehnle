@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/runtime_state.dart';
@@ -8,7 +9,7 @@ import 'widgets/loco_selector.dart';
 import 'widgets/settings_dialog.dart';
 
 /// Primary application screen combining layout controls, loco list, and throttle.
-class MainScreen extends StatelessWidget {
+class MainScreen extends StatefulWidget {
   const MainScreen({
     super.key,
     required this.controller,
@@ -16,7 +17,98 @@ class MainScreen extends StatelessWidget {
 
   final HmBaehnleController controller;
 
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  final Map<PhysicalKeyboardKey, int> _activeSpeedKeyDeltas = {};
+
+  HmBaehnleController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleHardwareKeyEvent);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleHardwareKeyEvent);
+    super.dispose();
+  }
+
+  bool _isEditableTextFocused() {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null) {
+      return false;
+    }
+    return focusContext.widget is EditableText ||
+        focusContext.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  int? _resolveSpeedDelta(KeyEvent event) {
+    if (event is KeyRepeatEvent) {
+      final tracked = _activeSpeedKeyDeltas[event.physicalKey];
+      if (tracked != null) {
+        return tracked;
+      }
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.add ||
+        key == LogicalKeyboardKey.numpadAdd ||
+        event.character == '+') {
+      return 1;
+    }
+    if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract ||
+        event.character == '-') {
+      return -1;
+    }
+    return null;
+  }
+
+  bool _handleHardwareKeyEvent(KeyEvent event) {
+    if (!mounted) {
+      return false;
+    }
+    if (event is KeyUpEvent) {
+      _activeSpeedKeyDeltas.remove(event.physicalKey);
+      return false;
+    }
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return false;
+    }
+    if (ModalRoute.of(context)?.isCurrent != true || _isEditableTextFocused()) {
+      _activeSpeedKeyDeltas.clear();
+      return false;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.space) {
+      if (event is KeyDownEvent &&
+          controller.canControlLayout &&
+          controller.centralConfig.emergencyStop != null) {
+        controller.triggerEmergencyStop();
+      }
+      return true;
+    }
+
+    final delta = _resolveSpeedDelta(event);
+    if (delta != null) {
+      if (event is KeyDownEvent) {
+        _activeSpeedKeyDeltas[event.physicalKey] = delta;
+      }
+      if (controller.canControlLocos) {
+        controller.stepSpeed(delta);
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   Future<void> _openSettings(BuildContext context) async {
+    _activeSpeedKeyDeltas.clear();
     final next = await SettingsDialog.show(
       context,
       initialSettings: controller.settings,

@@ -55,6 +55,14 @@ flutter build linux
 * **Darstellung:**
   * *Geschwindigkeitsanzeige*: Umschaltbar zwischen **Prozent** (Standard) und **Fahrstufe**.
 
+## Tastaturbedienung
+
+Im Hauptfenster stehen folgende Tastaturkürzel zur Verfügung (werden in Tooltips angezeigt und sind bei geöffnetem Einstellungsdialog bzw. fokussierten Textfeldern deaktiviert):
+
+* `+` (Haupttastatur oder NumPad): Schneller / Vorwärts (`+1` Fahrstufe)
+* `-` (Haupttastatur oder NumPad): Langsamer / Rückwärts (`-1` Fahrstufe)
+* `Leertaste`: **NOTAUS** auslösen
+
 ## Entwicklung & Tests
 
 Im Verzeichnis `hmbaehnle_client/`:

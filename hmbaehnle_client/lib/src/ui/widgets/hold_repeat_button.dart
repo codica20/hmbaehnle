@@ -13,6 +13,7 @@ class HoldRepeatButton extends StatefulWidget {
     required this.icon,
     required this.onStep,
     this.subLabel,
+    this.tooltip,
     this.enabled = true,
     this.backgroundColor,
     this.foregroundColor,
@@ -22,6 +23,7 @@ class HoldRepeatButton extends StatefulWidget {
 
   final String label;
   final String? subLabel;
+  final String? tooltip;
   final IconData icon;
   final VoidCallback? onStep;
   final bool enabled;
@@ -107,7 +109,7 @@ class _HoldRepeatButtonState extends State<HoldRepeatButton> {
         ? (widget.foregroundColor ?? colors.onPrimaryContainer)
         : colors.onSurface.withValues(alpha: 0.38);
 
-    return Semantics(
+    final button = Semantics(
       button: true,
       enabled: _isInteractive,
       label: widget.label,
@@ -176,5 +178,14 @@ class _HoldRepeatButtonState extends State<HoldRepeatButton> {
         ),
       ),
     );
+
+    final tooltip = widget.tooltip;
+    if (tooltip != null && tooltip.isNotEmpty) {
+      return Tooltip(
+        message: tooltip,
+        child: button,
+      );
+    }
+    return button;
   }
 }

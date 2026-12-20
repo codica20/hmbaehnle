@@ -1,0 +1,21 @@
+# HmBaehnle
+Ein Monorepo für HmBaehnle, eine einfache Fernsteuerung einer Modelleisenbahn mit einer Lenz-Zentrale
+
+## Konzept
+
+Die HmBaehnle-Clients sind Apps, mit denen Benutzer Lokomotiven Befehle geben können. 
+
+Über MQTT gehen die Befehle zum HmBaehnle-Server und die Rückmeldungen zurück zu den Clients.
+
+Der HmBaehnle-Server kommunizert mit der Lenz-Zentrale über ein USB/LAN-Interface.
+
+## Weitere Infos
+
+Weitere Infos finden sich u.a. in
+
+
+* link:common/idee.adoc[]
+* link:common/mqtt_protocoll.adoc[]
+* link:hmbaehnle_client/README.adoc[]
+* link:hmbaehnle_server/README.adoc[]
+* link:hmbaehnle_lenz/README.adoc[]

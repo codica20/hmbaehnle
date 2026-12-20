@@ -7,6 +7,8 @@ Flutter-Desktop-Client (Linux) zur Fernsteuerung von Modelleisenbahn-Anlage und 
 
 `hmbaehnle_client` verbindet sich mit einem MQTT-Broker und erkennt den `hmbaehnle_server` sowie alle konfigurierten Lokomotiven automatisch über Home Assistant MQTT Discovery gemäß [mqtt_protocoll.adoc](../common/mqtt_protocoll.adoc). Weitere Details zur Bedienoberfläche und Architektur stehen in [spec.adoc](docs/spec.adoc).
 
+Einen Überblick über das Monorepo liefert link:../README.adoc[]
+
 ## Voraussetzungen
 
 * Flutter SDK (getestet mit Flutter 3.50 / Dart 3.14)

@@ -70,6 +70,9 @@ jobs:
 
       - name: tar bundle
         run: tar -C ./build/cli/linux_x64/bundle -czvf ../hmbaehnle_server.tar.gz .
+      
+      - name: copy bundle
+        run: cp -av ../hmbaehnle_server.tar.gz ./hmbaehnle_server.tar.gz
 
       - name: Release hmbaehnle_server
         uses: softprops/action-gh-release@v3

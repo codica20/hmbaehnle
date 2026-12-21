@@ -27,7 +27,7 @@ jobs:
         
     steps:
       - name: install packages
-        run: sudo apt install libgtk-3-dev mesa-utils
+        run: sudo apt install -y libgtk-3-dev mesa-utils
 
       - uses: actions/checkout@v7
 

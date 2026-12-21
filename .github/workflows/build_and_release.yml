@@ -26,6 +26,9 @@ jobs:
         working-directory: ./hmbaehnle_client
         
     steps:
+      - name: install packages
+        run: sudo apt install libgtk-3-dev mesa-utils
+
       - uses: actions/checkout@v7
 
       
@@ -151,7 +154,7 @@ jobs:
 
   
       - name: Upload hmbaehnle_server.tar.gz artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: artifact-server
           path: hmbaehnle_server/hmbaehnle_server.tar.gz
@@ -167,7 +170,7 @@ jobs:
     
     steps: 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: release-assets
           merge-multiple: true # Puts both *.tar.gz directly into the same folder

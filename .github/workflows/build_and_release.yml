@@ -75,7 +75,7 @@ jobs:
         run: ls -asl
 
       - name: show build directory
-        run: ls -asl build/cli/linux_x64/bundle
+        run: ls -asl build/linux/x64/release/bundle
 
       - name: rename bundle to hmbaehnle_server
         run: mv build/linux/x64/release/bundle build/linux/x64/release/hmbaehnle_client

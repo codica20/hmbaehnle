@@ -1,0 +1,181 @@
+# This workflow uses actions that are not certified by GitHub.
+# They are provided by a third-party and are governed by
+# separate terms of service, privacy policy, and support
+# documentation.
+
+name: Build linux binaries
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - hmbaehnle_server/**
+    tags:
+      - "v*.*.*"
+
+jobs:
+  build_hmbaehnle_client:
+    runs-on: ubuntu-latest
+
+    # TODO: check if these permissions are necessary
+    permissions:
+      contents: write
+
+    defaults:
+      run:
+        working-directory: ./hmbaehnle_client
+        
+    steps:
+      - uses: actions/checkout@v7
+
+      
+      - name: show directory
+        run: ls -asl
+
+
+      # Note: This workflow uses the latest stable version of the Dart SDK.
+      # You can specify other versions if desired, see documentation here:
+      # https://github.com/dart-lang/setup-dart/blob/main/README.md
+      # - uses: dart-lang/setup-dart@v1
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+
+      - name: flutter version 
+        run: flutter --version
+
+      - name: flutter doctor
+        run: flutter doctor
+
+      - name: Install dependencies
+        run: flutter pub get
+
+
+      # Consider passing '--fatal-infos' for slightly stricter analysis.
+      - name: Analyze project source
+        run: flutter analyze
+
+      # Your project will need to have tests in test/ and a dependency on
+      # package:test for this step to succeed. Note that Flutter projects will
+      # want to change this to 'flutter test'.
+    # TODO
+    #  - name: Run tests
+    #    run: flutter test
+
+      - name: show directory
+        run: ls -asl
+
+      - name: build linux app
+        run: flutter build linux
+
+      - name: show directory
+        run: ls -asl
+
+      - name: show build directory
+        run: ls -asl build/cli/linux_x64/bundle
+
+      - name: rename bundle to hmbaehnle_server
+        run: mv build/linux/x64/release/bundle build/linux/x64/release/hmbaehnle_client
+        
+      - name: tar bundle
+        run: tar -C ./build/linux/x64/release -czvf ./hmbaehnle_client.tar.gz hmbaehnle_client
+
+   
+      - name: Upload hmbaehnle_client.tar.gz artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: artifact-client
+          path: hmbaehnle_client/hmbaehnle_client.tar.gz
+          if-no-files-found: error
+          overwrite: true
+
+        
+  build_hmbaehnle_server:
+    runs-on: ubuntu-latest
+
+    # TODO: check if these permissions are necessary
+    permissions:
+      contents: write
+
+    defaults:
+      run:
+        working-directory: ./hmbaehnle_server
+        
+    steps:
+      - uses: actions/checkout@v7
+
+      
+      - name: show directory
+        run: ls -asl
+
+
+      # Note: This workflow uses the latest stable version of the Dart SDK.
+      # You can specify other versions if desired, see documentation here:
+      # https://github.com/dart-lang/setup-dart/blob/main/README.md
+      # - uses: dart-lang/setup-dart@v1
+      - uses: dart-lang/setup-dart@v1
+
+      - name: Install dependencies
+        run: dart pub get
+
+      # Uncomment this step to verify the use of 'dart format' on each commit.
+      # - name: Verify formatting
+      #   run: dart format --output=none --set-exit-if-changed .
+
+      # Consider passing '--fatal-infos' for slightly stricter analysis.
+      - name: Analyze project source
+        run: dart analyze
+
+      # Your project will need to have tests in test/ and a dependency on
+      # package:test for this step to succeed. Note that Flutter projects will
+      # want to change this to 'flutter test'.
+      - name: Run tests
+        run: dart test
+
+      - name: show directory
+        run: ls -asl
+
+      - name: build cli
+        run: dart build cli
+
+      - name: show directory
+        run: ls -asl
+
+      - name: show build directory
+        run: ls -asl build/cli/linux_x64/bundle/bin
+
+      - name: rename bundle to hmbaehnle_server
+        run: mv build/cli/linux_x64/bundle build/cli/linux_x64/hmbaehnle_server
+        
+      - name: tar bundle
+        run: tar -C ./build/cli/linux_x64 -czvf ./hmbaehnle_server.tar.gz hmbaehnle_server
+
+  
+      - name: Upload hmbaehnle_server.tar.gz artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact-server
+          path: hmbaehnle_server/hmbaehnle_server.tar.gz
+    
+  release_hmbaehnle:
+    permissions:
+      contents: write
+
+    needs:
+      - build_hmbaehnle_client
+      - build_hmbaehnle_server
+    runs-on: ubuntu-latest
+    
+    steps: 
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true # Puts both *.tar.gz directly into the same folder
+
+      - name: show dir
+        run: ls -als
+
+      - name: Release hmbaehnle_server and hmbaehnle_client
+        uses: softprops/action-gh-release@v3
+        with: 
+          files: release-assets/*.tar.gz

@@ -177,7 +177,7 @@ jobs:
           merge-multiple: true # Puts both *.tar.gz directly into the same folder
 
       - name: show dir
-        run: ls -als
+        run: ls -als release-assets/
 
       - name: Release hmbaehnle_server and hmbaehnle_client
         uses: softprops/action-gh-release@v3

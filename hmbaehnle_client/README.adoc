@@ -1,5 +1,5 @@
 # hmbaehnle_client
-Flutter-Desktop-Client (Linux) zur Fernsteuerung von Modelleisenbahn-Anlage und Loks über MQTT
+Flutter-Desktop-Client (Linux) and -Android-App zur Fernsteuerung von Modelleisenbahn-Anlage und Loks über MQTT
 :toc:
 :toclevels: 5
 
@@ -12,7 +12,7 @@ Einen Überblick über das Monorepo liefert link:../README.adoc[]
 ## Voraussetzungen
 
 * Flutter SDK (getestet mit Flutter 3.50 / Dart 3.14)
-* Linux-Desktop-Build-Abhängigkeiten (`clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`)
+* Für Linux: Linux-Desktop-Build-Abhängigkeiten (`clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`)
 * Laufender MQTT-Broker und `hmbaehnle_server` (z. B. im `--demo`-Modus)
 
 Abhängigkeiten installieren:
@@ -38,6 +38,34 @@ Release-/Debug-Build erstellen:
 flutter build linux --debug
 # bzw.
 flutter build linux
+----
+
+## Starten & Build (Android)
+
+Im Verzeichnis `hmbaehnle_client/`:
+
+[source,bash]
+----
+flutter run -d MYSMARTPHONE
+----
+
+Check which devices (MYSMARTPHONE above) are available with 
+
+
+[source,bash]
+----
+flutter emulator
+flutter devices
+----
+
+
+Release-/Debug-Build erstellen:
+
+[source,bash]
+----
+flutter build apk --debug
+# bzw.
+flutter build apk
 ----
 
 ## Einstellungen in der App

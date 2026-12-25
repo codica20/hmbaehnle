@@ -3,7 +3,8 @@ Ein Monorepo für HmBaehnle, eine einfache Fernsteuerung einer Modelleisenbahn m
 
 ## Konzept
 
-Die HmBaehnle-Clients sind Apps, mit denen Benutzer Lokomotiven Befehle geben können. 
+Die HmBaehnle-Clients sind Linux Desktop- und Android-Apps, mit denen Benutzer Lokomotiven 
+Befehle geben können. 
 
 Über MQTT gehen die Befehle zum HmBaehnle-Server und die Rückmeldungen zurück zu den Clients.
 
@@ -20,5 +21,5 @@ Weitere Infos finden sich u.a. in
 * link:hmbaehnle_server/README.adoc[]
 * link:hmbaehnle_lenz/README.adoc[]
 
-Dieses Projekt ist mein erstes Projekt, das ich im Wesentlichen mit Hilfe von Antigravity CLI von Google 
-entwickelt habe. 
+Dieses Projekt ist mein erstes Projekt, das ich im Wesentlichen mit Hilfe von Künstlicher
+Intelligenz (hier mit Antigravity CLI von Google und Geminie Sprachmodellen) entwickelt habe. 

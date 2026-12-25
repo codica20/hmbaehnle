@@ -68,6 +68,9 @@ flutter build apk --debug
 flutter build apk
 ----
 
+Release-APK ist dann build/app/outputs/flutter-apk/app-release.apk
+
+
 ## Einstellungen in der App
 
 Über das Zahnrad-Symbol in der App-Leiste lassen sich folgende Einstellungen konfigurieren und lokal speichern:

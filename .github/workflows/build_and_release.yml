@@ -3,7 +3,7 @@
 # separate terms of service, privacy policy, and support
 # documentation.
 
-name: Build linux binaries
+name: Build Linux and Android Binaries
 
 on:
   push:
@@ -243,7 +243,7 @@ jobs:
       - build_hmbaehnle_linux_client
       - build_hmbaehnle_android_client
       - build_hmbaehnle_server
-      
+
     runs-on: ubuntu-latest
     
     steps: 

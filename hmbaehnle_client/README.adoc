@@ -1,4 +1,5 @@
 # hmbaehnle_client
+
 Flutter-Desktop-Client (Linux) and -Android-App zur Fernsteuerung von Modelleisenbahn-Anlage und Loks über MQTT
 :toc:
 :toclevels: 5
@@ -94,15 +95,7 @@ Im Hauptfenster stehen folgende Tastaturkürzel zur Verfügung (werden in Toolti
 * `-` (Haupttastatur oder NumPad): Langsamer / Rückwärts (`-1` Fahrstufe)
 * `Leertaste`: **NOTAUS** auslösen
 
-## Entwicklung & Tests
 
-Im Verzeichnis `hmbaehnle_client/`:
-
-[source,bash]
-----
-flutter analyze
-flutter test
-----
 
 ### Migration: Alte retained Discovery-Topics entfernen
 
@@ -115,11 +108,35 @@ mosquitto_pub -h 127.0.0.1 -r -n -t 'homeassistant/select/hmbaehnle_loco_3/direc
 mosquitto_pub -h 127.0.0.1 -r -n -t 'homeassistant/switch/hmbaehnle_loco_3/light/config'
 ----
 
+## Entwicklung & Tests
+
+Im Verzeichnis `hmbaehnle_client/`:
+
+[source,bash]
+----
+flutter analyze
+flutter test
+----
+
+### Architektur und Besonderheiten
+
+#### Architektur allgemein
+
+Die Desktop-Clients nutzen das Flutter-Framework, um im Wesentlichen
+nur einen Code für alle unterstützten Plattformen zu schreiben.
+
+#### Codebesonderheiten
+
+##### Android: IPv6-only MQTT-Broker kann über Hostnamen nicht aufgelöst werden
+
+Unter bestimmten Netzwerkbedingungen schlägt die Verbindung zu einem IPv6-only MQTT-Broker unter Android fehl (vergleichbar mit `ping` vs. `ping6` in Termux). Ursache, Randfälle (WebSocket, TLS, Auto-Reconnect) und das Lösungskonzept („Fallback on Failure“) sind in [android_ipv6_resolution.adoc](docs/android_ipv6_resolution.adoc) dokumentiert.
+
+
 ### Bugs
 
 #### Bei Notaus wird angezeigt "--- oder Anlage:EIN drücken"
 
-Da die Anlage noch eingeschaltet ist, macht diese Aussage für mich keinen Sinn.
+Da die Anlage noch eingeschaltet ist, macht diese Aussage keinen Sinn.
 
 ### Missing Features
 

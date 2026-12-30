@@ -16,9 +16,13 @@ typedef MqttClientBuilder = MqttClient Function(
 
 /// Shared [ClientMqttGateway] implementation delegating client construction.
 class MqttClientAdapter implements ClientMqttGateway {
-  MqttClientAdapter(this._buildClient);
+  MqttClientAdapter(
+    this._buildClient, {
+    this.enableAutoReconnect = true,
+  });
 
   final MqttClientBuilder _buildClient;
+  final bool enableAutoReconnect;
 
   final StreamController<BrokerConnectionState> _connectionController =
       StreamController<BrokerConnectionState>.broadcast();
@@ -72,8 +76,8 @@ class MqttClientAdapter implements ClientMqttGateway {
     client.logging(on: false);
     client.setProtocolV311();
     client.keepAlivePeriod = 20;
-    client.autoReconnect = true;
-    client.resubscribeOnAutoReconnect = true;
+    client.autoReconnect = enableAutoReconnect;
+    client.resubscribeOnAutoReconnect = enableAutoReconnect;
 
     client.onAutoReconnect = () {
       if (!_manualDisconnect) {

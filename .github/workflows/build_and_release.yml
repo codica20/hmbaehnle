@@ -87,7 +87,7 @@ jobs:
       - name: Upload hmbaehnle_client.tar.gz artifact
         uses: actions/upload-artifact@v7
         with:
-          name: artifact-client
+          name: artifact-linux-client
           path: hmbaehnle_client/hmbaehnle_client.tar.gz
           if-no-files-found: error
           overwrite: true
@@ -162,7 +162,7 @@ jobs:
       - name: Upload hmbaehnle_android_client.apk artifact
         uses: actions/upload-artifact@v7
         with:
-          name: artifact-client
+          name: artifact-android-client
           path: hmbaehnle_client/build/app/outputs/flutter-apk/hmbaehnle_android_client.apk
           if-no-files-found: error
           overwrite: true

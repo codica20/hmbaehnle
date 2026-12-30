@@ -10,6 +10,8 @@ dependencies:
   args: ^2.6.0
   hmbaehnle_lenz:
     path: ../hmbaehnle_lenz
+  hmbaehnle_mqtt_io:
+    path: ../hmbaehnle_mqtt_io
   mqtt_client: ^10.14.0
   yaml: ^3.1.2
 

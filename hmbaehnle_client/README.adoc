@@ -77,15 +77,15 @@ Release-APK ist dann build/app/outputs/flutter-apk/app-release.apk
 Über das Zahnrad-Symbol in der App-Leiste lassen sich folgende Einstellungen konfigurieren und lokal speichern:
 
 * **MQTT-Broker:**
-  * *Host-Adresse* (Pflichtfeld, z. B. `127.0.0.1` oder `192.168.0.10`)
-  * *Verbindungstyp* (`TCP` oder `WebSocket`)
-  * *Port* (optional; Standard `1883` bei TCP bzw. `9001` bei WebSocket)
-  * *WebSocket-Pfad* (optional bei WebSocket, z. B. `/mqtt`)
-  * *TLS verwenden* (Standard: deaktiviert)
-  * *Benutzername & Passwort* (optional)
-  * *Discovery-Präfix* (Standard: `homeassistant`)
+  ** *Host-Adresse* (Pflichtfeld, z. B. `127.0.0.1` oder `192.168.0.10`)
+  ** *Verbindungstyp* (`TCP` oder `WebSocket`)
+  ** *Port* (optional; Standard `1883` bei TCP bzw. `9001` bei WebSocket)
+  ** *WebSocket-Pfad* (optional bei WebSocket, z. B. `/mqtt`)
+  ** *TLS verwenden* (Standard: deaktiviert)
+  ** *Benutzername & Passwort* (optional)
+  ** *Discovery-Präfix* (Standard: `homeassistant`)
 * **Darstellung:**
-  * *Geschwindigkeitsanzeige*: Umschaltbar zwischen **Prozent** (Standard) und **Fahrstufe**.
+  ** *Geschwindigkeitsanzeige*: Umschaltbar zwischen **Prozent** (Standard) und **Fahrstufe**.
 
 ## Tastaturbedienung
 

@@ -19,13 +19,13 @@ Das Protokoll verfolgt zwei Ziele:
 * **Protokoll:** MQTT 3.1.1 oder 5.0
 * **Authentifizierung:** Keine Zugangsdaten erforderlich (optional im Client/Server für spätere Erweiterungen unterstützbar)
 * **Transportwege:**
-  * HmBaehnle-Server & Linux/Android-Clients: TCP (Standardport `1883`, optional TLS `8883`)
-  * Web-Client (perspektivisch): MQTT over WebSockets (`ws://` / `wss://`, z. B. Port `9001`)
+  ** HmBaehnle-Server & Linux/Android-Clients: TCP (Standardport `1883`, optional TLS `8883`)
+  ** Web-Client (perspektivisch): MQTT over WebSockets (`ws://` / `wss://`, z. B. Port `9001`)
 * **Qualitätsmerkmale (QoS & Retain):**
-  * **Discovery-Payloads (`.../config`):** `QoS 1`, `retain = true`
-  * **Availability (`.../availability`):** `QoS 1`, `retain = true`
-  * **Status-Topics (`.../state`):** `QoS 1`, `retain = true`
-  * **Befehls-Topics (`.../set`):** `QoS 1`, `retain = false` (Befehle dürfen bei Reconnect nie erneut ausgeführt werden!)
+  ** **Discovery-Payloads (`.../config`):** `QoS 1`, `retain = true`
+  ** **Availability (`.../availability`):** `QoS 1`, `retain = true`
+  ** **Status-Topics (`.../state`):** `QoS 1`, `retain = true`
+  ** **Befehls-Topics (`.../set`):** `QoS 1`, `retain = false` (Befehle dürfen bei Reconnect nie erneut ausgeführt werden!)
 
 ---
 
@@ -120,32 +120,32 @@ Jede Lok aus `hmbaehnle.yaml` wird über ihre eindeutige DCC-Decoder-Adresse `<a
 Da es im Client keinen separaten Vorwärts-/Rückwärts-Umschalter beim Fahren gibt, sondern über `0` in den negativen Bereich gesteuert wird, gelten folgende Regeln für konsistente Zustände:
 
 * **`speed/set` mit Wert `> 0` (z. B. `"5"`):**
-  * Lok fährt vorwärts mit Fahrstufe `5`.
-  * `speed/state` = `"5"`, `direction/state` = `"forward"`.
+  ** Lok fährt vorwärts mit Fahrstufe `5`.
+  ** `speed/state` = `"5"`, `direction/state` = `"forward"`.
 * **`speed/set` mit Wert `< 0` (z. B. `"-5"`):**
-  * Lok fährt rückwärts mit Fahrstufe `5`.
-  * `speed/state` = `"-5"`, `direction/state` = `"reverse"`.
+  ** Lok fährt rückwärts mit Fahrstufe `5`.
+  ** `speed/state` = `"-5"`, `direction/state` = `"reverse"`.
 * **`speed/set` mit Wert `"0"`:**
-  * Lok hält an (Fahrstufe `0`), die **zuletzt aktive Richtung bleibt erhalten**.
-  * `speed/state` = `"0"`, `direction/state` bleibt unverändert (`"forward"` oder `"reverse"`), sodass das Stirnlicht (`F0`) weiterhin in diese Richtung zeigt.
+  ** Lok hält an (Fahrstufe `0`), die **zuletzt aktive Richtung bleibt erhalten**.
+  ** `speed/state` = `"0"`, `direction/state` bleibt unverändert (`"forward"` oder `"reverse"`), sodass das Stirnlicht (`F0`) weiterhin in diese Richtung zeigt.
 * **`direction/set` (z. B. Lichtrichtung im Stand umschalten):**
-  * Bei `speed == 0`: Es wird ein XpressNet-Fahrbefehl mit Fahrstufe `0` und der neuen Richtung gesendet. `direction/state` wechselt (`"forward"` <-> `"reverse"`), `speed/state` bleibt `"0"`.
-  * Bei `speed != 0`: Die Fahrtrichtung wird umgekehrt (Vorzeichen von `speed` dreht sich um, Betrag bleibt gleich), sodass `speed/state` und `direction/state` konsistent bleiben.
+  ** Bei `speed == 0`: Es wird ein XpressNet-Fahrbefehl mit Fahrstufe `0` und der neuen Richtung gesendet. `direction/state` wechselt (`"forward"` <-> `"reverse"`), `speed/state` bleibt `"0"`.
+  ** Bei `speed != 0`: Die Fahrtrichtung wird umgekehrt (Vorzeichen von `speed` dreht sich um, Betrag bleibt gleich), sodass `speed/state` und `direction/state` konsistent bleiben.
 
 ### Notaus vs. Anlage ausschalten
 
 * **Notaus (`emergency_stop/set` = `"PRESS"`):**
-  * Sendet XpressNet `0x80` (*All Locos Emergency Stop*).
-  * `emergency_stop/state` wechselt auf `"ON"`.
-  * Alle Loks werden auf Fahrstufe `0` gesetzt (`speed/state` = `"0"`), Richtung und Licht (`F0`) bleiben erhalten.
-  * `power/state` bleibt `"ON"` (Gleisspannung liegt weiterhin an).
-  * Sobald danach wieder `power/set` = `"ON"` gesendet wird (oder eine Lok einen Fahrbefehl `!= 0` erhält), wechselt `emergency_stop/state` zurück auf `"OFF"`.
+  ** Sendet XpressNet `0x80` (*All Locos Emergency Stop*).
+  ** `emergency_stop/state` wechselt auf `"ON"`.
+  ** Alle Loks werden auf Fahrstufe `0` gesetzt (`speed/state` = `"0"`), Richtung und Licht (`F0`) bleiben erhalten.
+  ** `power/state` bleibt `"ON"` (Gleisspannung liegt weiterhin an).
+  ** Sobald danach wieder `power/set` = `"ON"` gesendet wird (oder eine Lok einen Fahrbefehl `!= 0` erhält), wechselt `emergency_stop/state` zurück auf `"OFF"`.
 * **Anlage ausschalten (`power/set` = `"OFF"`):**
-  * Sendet XpressNet `0x21 0x80` (*Track Power Off*).
-  * `power/state` wechselt auf `"OFF"`.
+  ** Sendet XpressNet `0x21 0x80` (*Track Power Off*).
+  ** `power/state` wechselt auf `"OFF"`.
 * **Anlage einschalten (`power/set` = `"ON"`):**
-  * Sendet XpressNet `0x21 0x81` (*Normal Operation / Resume*).
-  * `power/state` wechselt auf `"ON"`, `emergency_stop/state` wechselt auf `"OFF"`.
+  ** Sendet XpressNet `0x21 0x81` (*Normal Operation / Resume*).
+  ** `power/state` wechselt auf `"ON"`, `emergency_stop/state` wechselt auf `"OFF"`.
 
 ### Spontane Rückmeldungen der LZV200
 
@@ -170,11 +170,11 @@ Damit *HmBaehnle-Clients* die Geräte und Entitäten eindeutig erkennen können 
 
 * `device.manufacturer`: `"HmBaehnle"`
 * `device.identifiers`:
-  * Zentrale: `["hmbaehnle_central"]`
-  * Lok: `["hmbaehnle_loco_<address>"]`
+  ** Zentrale: `["hmbaehnle_central"]`
+  ** Lok: `["hmbaehnle_loco_<address>"]`
 * `unique_id`:
-  * Zentrale: `hmbaehnle_central_<rolle>` (`power`, `emergency_stop`, `emergency_stop_state`)
-  * Lok: `hmbaehnle_loco_<address>_<rolle>` (`speed`, `direction`, `light`)
+  ** Zentrale: `hmbaehnle_central_<rolle>` (`power`, `emergency_stop`, `emergency_stop_state`)
+  ** Lok: `hmbaehnle_loco_<address>_<rolle>` (`speed`, `direction`, `light`)
 
 ### Gerät 1: Anlage (Zentrale)
 
@@ -380,13 +380,13 @@ Topic: `<discovery_prefix>/switch/hmbaehnle/loco_3_light/config`
 1. Client verbindet sich mit dem konfigurierten MQTT-Broker.
 2. Client abonniert `<discovery_prefix>/+/hmbaehnle/+/config` (Standard-`<discovery_prefix>`: `homeassistant`) sowie `hmbaehnle/availability`.
 3. Aus den empfangenen Discovery-Nachrichten (gefiltert auf `device.manufacturer == "HmBaehnle"`) baut der Client automatisch auf:
-   * Die **Anlagensteuerung** über `hmbaehnle_central` (`power`, `emergency_stop`, `emergency_stop_state`)
-   * Die **Lokliste** über alle `hmbaehnle_loco_<address>`-Geräte mit `device.name`, den jeweiligen Command-/State-Topics und `max` (aus `number.max`)
+   ** Die **Anlagensteuerung** über `hmbaehnle_central` (`power`, `emergency_stop`, `emergency_stop_state`)
+   ** Die **Lokliste** über alle `hmbaehnle_loco_<address>`-Geräte mit `device.name`, den jeweiligen Command-/State-Topics und `max` (aus `number.max`)
 4. Client abonniert die gefundenen `state_topic`s (und erhält über `retain = true` unmittelbar den aktuellen Anlagen- und Lokstatus).
 5. **Anzeige der Geschwindigkeit:**
-   * Im Modus **Prozent (Standard)**: `prozent = round((fahrstufe / max) * 100)` (z. B. `-100 %` .. `+100 %`).
-   * Im Modus **Fahrstufe**: direkte Anzeige von `fahrstufe` (z. B. `-14` .. `+14`).
-   * Die beiden großen Tasten `+` und `-` senden unabhängig vom Anzeigemodus immer exakt `fahrstufe + 1` bzw. `fahrstufe - 1` an `speed/set` (geclampt auf `[-max, +max]`).
+   ** Im Modus **Prozent (Standard)**: `prozent = round((fahrstufe / max) * 100)` (z. B. `-100 %` .. `+100 %`).
+   ** Im Modus **Fahrstufe**: direkte Anzeige von `fahrstufe` (z. B. `-14` .. `+14`).
+   ** Die beiden großen Tasten `+` und `-` senden unabhängig vom Anzeigemodus immer exakt `fahrstufe + 1` bzw. `fahrstufe - 1` an `speed/set` (geclampt auf `[-max, +max]`).
 6. **Licht- und Richtungsanzeige:**
-   * Kombiniert `light/state` (`ON`/`OFF`) und `direction/state` (`forward`/`reverse`), sodass sichtbar ist, ob das Licht an ist und in welche Richtung es scheint.
-   * Im Stand (`speed == 0`) kann über `direction/set` die Lichtrichtung umgeschaltet werden.
+   ** Kombiniert `light/state` (`ON`/`OFF`) und `direction/state` (`forward`/`reverse`), sodass sichtbar ist, ob das Licht an ist und in welche Richtung es scheint.
+   ** Im Stand (`speed == 0`) kann über `direction/set` die Lichtrichtung umgeschaltet werden.

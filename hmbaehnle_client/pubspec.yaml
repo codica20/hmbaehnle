@@ -7,9 +7,10 @@ environment:
   sdk: ^3.5.0
 
 dependencies:
-  event_bus: ^2.0.1
   flutter:
     sdk: flutter
+  hmbaehnle_mqtt_io:
+    path: ../hmbaehnle_mqtt_io
   material_ui: ^1.1.0
   mqtt_client: ^10.14.0
   shared_preferences: ^2.3.0

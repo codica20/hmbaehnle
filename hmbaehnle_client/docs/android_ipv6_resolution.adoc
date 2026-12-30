@@ -42,14 +42,14 @@ Die Behebung bleibt vollständig in der IO-Transportschicht (`lib/src/services/m
 ### Ablauf beim Verbindungsaufbau
 
 1. **Eingabe normalisieren:**
-   * Führende/abschließende Leerzeichen entfernen.
-   * Eckige Klammern um IPv6-Literale für die interne Verarbeitung entfernen (`[2001:db8::1]` → `2001:db8::1`), für WebSocket-URIs jedoch **immer** mit Klammern zusammensetzen (`[2001:db8::1]`).
-   * Prüfen, ob `host` bereits eine IP-Adresse ist (`InternetAddress.tryParse(cleanHost) != null`). Falls ja, entfällt jede DNS-Auflösung.
+   ** Führende/abschließende Leerzeichen entfernen.
+   ** Eckige Klammern um IPv6-Literale für die interne Verarbeitung entfernen (`[2001:db8::1]` → `2001:db8::1`), für WebSocket-URIs jedoch **immer** mit Klammern zusammensetzen (`[2001:db8::1]`).
+   ** Prüfen, ob `host` bereits eine IP-Adresse ist (`InternetAddress.tryParse(cleanHost) != null`). Falls ja, entfällt jede DNS-Auflösung.
 2. **Normaler erster Verbindungsversuch:**
-   * Zunächst wird ganz regulär mit dem ursprünglichen Hostnamen verbunden.
-   * In Netzwerken, in denen IPv4/Dual-Stack und die Standardauflösung funktionieren, ändert sich dadurch weder Verhalten noch Latenz.
+   ** Zunächst wird ganz regulär mit dem ursprünglichen Hostnamen verbunden.
+   ** In Netzwerken, in denen IPv4/Dual-Stack und die Standardauflösung funktionieren, ändert sich dadurch weder Verhalten noch Latenz.
 3. **IPv6-Fallback bei Fehlschlag:**
-   * Schlägt der erste Versuch mit einem Auflösungs- oder Erreichbarkeitsfehler fehl (`SocketException`, `NoConnectionException` o. ä.) und ist `host` keine IP-Literal-Adresse, wird explizit per IPv6 aufgelöst:
+   ** Schlägt der erste Versuch mit einem Auflösungs- oder Erreichbarkeitsfehler fehl (`SocketException`, `NoConnectionException` o. ä.) und ist `host` keine IP-Literal-Adresse, wird explizit per IPv6 aufgelöst:
      [source,dart]
      ----
      final ipv6Addresses = await InternetAddress.lookup(
@@ -57,8 +57,8 @@ Die Behebung bleibt vollständig in der IO-Transportschicht (`lib/src/services/m
        type: InternetAddressType.IPv6,
      );
      ----
-   * Anschließend wird der Verbindungsaufbau nacheinander gegen die zurückgegebenen IPv6-Adressen (`address.address` bzw. `InternetAddress`) versucht, bis eine Verbindung steht oder alle Kandidaten erschöpft sind.
-   * Falls der Fallback erfolgreich ist, wird dieser Verbindungsweg verwendet; andernfalls wird der aussagekräftige Fehler weitergereicht.
+   ** Anschließend wird der Verbindungsaufbau nacheinander gegen die zurückgegebenen IPv6-Adressen (`address.address` bzw. `InternetAddress`) versucht, bis eine Verbindung steht oder alle Kandidaten erschöpft sind.
+   ** Falls der Fallback erfolgreich ist, wird dieser Verbindungsweg verwendet; andernfalls wird der aussagekräftige Fehler weitergereicht.
 
 *Hinweis zur Architektur:* Da `MqttClientBuilder` in [mqtt_client_adapter.dart](../lib/src/services/mqtt_client_adapter.dart) aktuell synchron ist, wird die asynchrone Auflösungs-/Fallback-Logik als Wrapper in der IO-Transportschicht (oder über eine asynchrone Connect-Fabrik) eingebunden.
 

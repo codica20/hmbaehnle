@@ -31,11 +31,11 @@ Die Einstellungen werden lokal auf dem Gerät gespeichert (z. B. über `shared_p
 
 * Beim Start (falls Broker-Host gespeichert ist) bzw. nach dem Speichern der Einstellungen verbindet sich der Client mit dem MQTT-Broker.
 * Der Client abonniert:
-  * `<discovery_prefix>/+/hmbaehnle/+/config`
-  * `hmbaehnle/availability` (zur Anzeige, ob der HmBaehnle-Server `online` oder `offline` ist)
+  ** `<discovery_prefix>/+/hmbaehnle/+/config`
+  ** `hmbaehnle/availability` (zur Anzeige, ob der HmBaehnle-Server `online` oder `offline` ist)
 * Alle Payloads mit `device.manufacturer == "HmBaehnle"` werden ausgewertet:
-  * **`hmbaehnle_central`:** liefert `power` (`switch`), `emergency_stop` (`button`) und `emergency_stop_state` (`binary_sensor`).
-  * **`hmbaehnle_loco_<address>`:** liefert Anzeigename (`device.name`), maximalen Fahrstufenbereich (`number.max`) sowie die Command-/State-Topics für `speed`, `direction` und `light`.
+  ** **`hmbaehnle_central`:** liefert `power` (`switch`), `emergency_stop` (`button`) und `emergency_stop_state` (`binary_sensor`).
+  ** **`hmbaehnle_loco_<address>`:** liefert Anzeigename (`device.name`), maximalen Fahrstufenbereich (`number.max`) sowie die Command-/State-Topics für `speed`, `direction` und `light`.
 * Für jede entdeckte Entität abonniert der Client das jeweilige `state_topic`.
 
 ## Benutzeroberfläche (UI) & Bedienung
@@ -73,8 +73,8 @@ Unabhängig von der ausgewählten Lok bleibt der Anlagenbereich stets sichtbar (
 ## Architektur & Tests
 
 * **Trennung von Logik & UI:**
-  * `MqttService` / `DiscoveryParser` / `HmBaehnleController` (State-Management, z. B. mit `ChangeNotifier` / `ValueNotifier` oder Riverpod/Provider) getrennt von den Flutter-Widgets.
-  * `HoldRepeatButton`-Widget für die wiederholende Fahrstufen-Logik (500 ms Initial-Delay, 100 ms Intervall).
+  ** `MqttService` / `DiscoveryParser` / `HmBaehnleController` (State-Management, z. B. mit `ChangeNotifier` / `ValueNotifier` oder Riverpod/Provider) getrennt von den Flutter-Widgets.
+  ** `HoldRepeatButton`-Widget für die wiederholende Fahrstufen-Logik (500 ms Initial-Delay, 100 ms Intervall).
 * **Tests:**
-  * Unit-Tests für den HA-Discovery-Parser, Prozent-/Fahrstufen-Umrechnung und Befehlsgenerierung.
-  * Widget-Tests für `HoldRepeatButton` (Einzelklick vs. 500 ms / 100 ms Auto-Repeat), Notaus-Button, Einstellungs-Dialog und Moduswechsel Prozent <-> Fahrstufe.
+  ** Unit-Tests für den HA-Discovery-Parser, Prozent-/Fahrstufen-Umrechnung und Befehlsgenerierung.
+  ** Widget-Tests für `HoldRepeatButton` (Einzelklick vs. 500 ms / 100 ms Auto-Repeat), Notaus-Button, Einstellungs-Dialog und Moduswechsel Prozent <-> Fahrstufe.

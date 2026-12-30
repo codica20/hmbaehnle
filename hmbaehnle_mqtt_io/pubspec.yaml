@@ -1,0 +1,15 @@
+name: hmbaehnle_mqtt_io
+description: Shared pure-Dart MQTT IO helpers with host normalization, IPv6 fallback, and SNI/Host-preserving connections.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  event_bus: ^2.0.1
+  mqtt_client: ^10.14.0
+
+dev_dependencies:
+  lints: ^5.0.0
+  test: ^1.25.0

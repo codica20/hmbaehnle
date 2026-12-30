@@ -82,7 +82,7 @@ packages:
     source: hosted
     version: "1.1.8"
   event_bus:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: event_bus
       sha256: "1a55e97923769c286d295240048fc180e7b0768902c3c2e869fe059aafa15304"
@@ -141,6 +141,13 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  hmbaehnle_mqtt_io:
+    dependency: "direct main"
+    description:
+      path: "../hmbaehnle_mqtt_io"
+      relative: true
+    source: path
+    version: "0.1.0"
   hooks:
     dependency: transitive
     description:

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:hmbaehnle_mqtt_io/hmbaehnle_mqtt_io.dart';
 import 'package:mqtt_client/mqtt_client.dart';
 import 'package:mqtt_client/mqtt_server_client.dart';
 
@@ -8,10 +9,8 @@ import '../models/client_settings.dart';
 import '../models/runtime_state.dart';
 import 'mqtt_client_adapter.dart';
 import 'mqtt_gateway.dart';
-import 'mqtt_ipv6_connections.dart';
 
-/// Signature for resolving IPv6 addresses for [host].
-typedef Ipv6Lookup = Future<List<InternetAddress>> Function(String host);
+export 'package:hmbaehnle_mqtt_io/hmbaehnle_mqtt_io.dart' show Ipv6Lookup;
 
 /// Signature for constructing the default [MqttClient] for a hostname/IP.
 typedef MqttClientFactory = MqttClient Function(
@@ -45,11 +44,11 @@ class FallbackMqttGateway implements ClientMqttGateway {
     MqttClientFactory? buildDefaultClient,
     ResolvedMqttClientFactory? buildResolvedClient,
     this.reconnectDelay = const Duration(seconds: 3),
-  })  : _lookupIpv6 = lookupIpv6 ?? _defaultIpv6Lookup,
+  })  : _lookupIpv6 = lookupIpv6,
         _buildDefaultClient = buildDefaultClient ?? _buildServerClient,
         _buildResolvedClient = buildResolvedClient ?? _buildTargetServerClient;
 
-  final Ipv6Lookup _lookupIpv6;
+  final Ipv6Lookup? _lookupIpv6;
   final MqttClientFactory _buildDefaultClient;
   final ResolvedMqttClientFactory _buildResolvedClient;
   final Duration reconnectDelay;
@@ -115,120 +114,66 @@ class FallbackMqttGateway implements ClientMqttGateway {
     int sessionId, {
     required bool isReconnect,
   }) async {
-    final normalized = normalizeBrokerHost(settings.host);
-
-    // 1. Try normal connection first (preserves standard DNS/dual-stack behavior).
-    Object? primaryError;
-    StackTrace? primaryStack;
-    MqttClientAdapter? defaultAdapter;
     try {
-      defaultAdapter = MqttClientAdapter(
-        (s, id) => _buildDefaultClient(s, id),
-        enableAutoReconnect: true,
+      final result = await connectWithIpv6Fallback<MqttClientAdapter>(
+        host: settings.host,
+        lookupIpv6: _lookupIpv6,
+        isCancelled: () => !_isActiveSession(sessionId),
+        connectDefault: (_) async {
+          final adapter = MqttClientAdapter(
+            (s, id) => _buildDefaultClient(s, id),
+            enableAutoReconnect: true,
+          );
+          try {
+            await adapter.connect(settings);
+            return adapter;
+          } catch (_) {
+            await adapter.dispose();
+            rethrow;
+          }
+        },
+        connectResolved: (target, originalHost) async {
+          final adapter = MqttClientAdapter(
+            (s, id) => _buildResolvedClient(s, id, target, originalHost),
+            // Disable mqtt_client's cached-IP autoReconnect so drops re-resolve DNS.
+            enableAutoReconnect: false,
+          );
+          try {
+            await adapter.connect(settings);
+            return adapter;
+          } catch (_) {
+            await adapter.dispose();
+            rethrow;
+          }
+        },
       );
-      await defaultAdapter.connect(settings);
+
       if (!_isActiveSession(sessionId)) {
-        await defaultAdapter.dispose();
+        await result.value.dispose();
         return;
       }
-      _usingFallback = false;
-      _attachAdapter(defaultAdapter, sessionId, managedFallback: false);
+
+      _usingFallback = result.usedIpv6Fallback;
+      _attachAdapter(
+        result.value,
+        sessionId,
+        managedFallback: result.usedIpv6Fallback,
+      );
       _lastError = null;
       _setConnectionState(BrokerConnectionState.connected);
+    } on FallbackCancelledException {
       return;
     } catch (error, stackTrace) {
-      primaryError = error;
-      primaryStack = stackTrace;
-      await defaultAdapter?.dispose();
-      defaultAdapter = null;
-      if (!_isActiveSession(sessionId)) {
-        return;
-      }
-    }
-
-    // 2. Only fall back on lookup/reachability errors for non-literal hostnames.
-    if (normalized.isIpLiteral || !_shouldAttemptIpv6Fallback(primaryError)) {
-      _failOrScheduleReconnect(
-        primaryError,
-        primaryStack,
-        isReconnect: isReconnect,
-        sessionId: sessionId,
-      );
-      return;
-    }
-
-    List<InternetAddress> ipv6Addresses;
-    try {
-      final lookedUp = await _lookupIpv6(normalized.host);
-      ipv6Addresses = lookedUp
-          .where((addr) => addr.type == InternetAddressType.IPv6)
-          .toList(growable: false);
-    } catch (_) {
       if (!_isActiveSession(sessionId)) {
         return;
       }
       _failOrScheduleReconnect(
-        primaryError,
-        primaryStack,
+        error,
+        stackTrace,
         isReconnect: isReconnect,
         sessionId: sessionId,
       );
-      return;
     }
-
-    if (!_isActiveSession(sessionId)) {
-      return;
-    }
-    if (ipv6Addresses.isEmpty) {
-      _failOrScheduleReconnect(
-        primaryError,
-        primaryStack,
-        isReconnect: isReconnect,
-        sessionId: sessionId,
-      );
-      return;
-    }
-
-    // 3. Try each resolved IPv6 address while preserving originalHost for TLS/WS.
-    Object lastFallbackError = primaryError;
-    StackTrace lastFallbackStack = primaryStack;
-    for (final address in ipv6Addresses) {
-      if (!_isActiveSession(sessionId)) {
-        return;
-      }
-      MqttClientAdapter? fallbackAdapter;
-      try {
-        fallbackAdapter = MqttClientAdapter(
-          (s, id) => _buildResolvedClient(s, id, address, normalized.host),
-          // Disable mqtt_client's cached-IP autoReconnect so drops re-resolve DNS.
-          enableAutoReconnect: false,
-        );
-        await fallbackAdapter.connect(settings);
-        if (!_isActiveSession(sessionId)) {
-          await fallbackAdapter.dispose();
-          return;
-        }
-        _usingFallback = true;
-        _attachAdapter(fallbackAdapter, sessionId, managedFallback: true);
-        _lastError = null;
-        _setConnectionState(BrokerConnectionState.connected);
-        return;
-      } catch (error, stackTrace) {
-        lastFallbackError = error;
-        lastFallbackStack = stackTrace;
-        await fallbackAdapter?.dispose();
-      }
-    }
-
-    if (!_isActiveSession(sessionId)) {
-      return;
-    }
-    _failOrScheduleReconnect(
-      lastFallbackError,
-      lastFallbackStack,
-      isReconnect: isReconnect,
-      sessionId: sessionId,
-    );
   }
 
   void _failOrScheduleReconnect(
@@ -381,14 +326,6 @@ class FallbackMqttGateway implements ClientMqttGateway {
       _connectionController.add(next);
     }
   }
-}
-
-bool _shouldAttemptIpv6Fallback(Object error) {
-  return error is SocketException || error is NoConnectionException;
-}
-
-Future<List<InternetAddress>> _defaultIpv6Lookup(String host) {
-  return InternetAddress.lookup(host, type: InternetAddressType.IPv6);
 }
 
 MqttClient _buildServerClient(ClientSettings settings, String clientId) {

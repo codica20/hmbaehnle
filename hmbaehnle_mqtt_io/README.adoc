@@ -1,0 +1,122 @@
+# hmbaehnle_mqtt_io
+Gemeinsame reine Dart-IO-Library für MQTT-Verbindungen mit Host-Normalisierung, IPv6-Fallback und TLS/SNI-sicherer Zieladressverbindung
+:toc:
+:toclevels: 5
+
+## Überblick
+
+`hmbaehnle_mqtt_io` bündelt die gemeinsam von `hmbaehnle_client` (IO-Transport auf Linux/Android) und `hmbaehnle_server` genutzte Verbindungslogik rund um `package:mqtt_client` (ohne Flutter-Abhängigkeit):
+
+* **Host-Normalisierung (`normalizeBrokerHost`):** Bereinigt Leerzeichen und umschließende `[...]`-Klammern, erkennt IPv4-/IPv6-Literale inkl. Scope-/Zone-IDs (RFC 6874) und erzeugt gültige `ws://`-/`wss://`-URIs (RFC 3986).
+* **IPv6 „Fallback on Failure“ (`connectWithIpv6Fallback`):** Versucht zunächst den regulären Verbindungsaufbau (Standard-DNS/Dual-Stack) und löst nur bei Auflösungs- oder Erreichbarkeitsfehlern (`SocketException`, `NoConnectionException`) für Nicht-IP-Hostnamen explizit per IPv6 (`InternetAddressType.IPv6`) auf.
+* **Zieladress-Client (`TargetMqttServerClient`):** Verbindet TCP, TLS sowie WebSockets (`ws://`/`wss://`) gegen eine vorab aufgelöste `InternetAddress`, behält dabei aber den ursprünglichen Hostnamen für **TLS-SNI**, **Zertifikatsprüfung** und den **HTTP-`Host`-Header** bei.
+
+Hintergrund und Analyse zum Android-IPv6-Problem stehen in link:../hmbaehnle_client/docs/android_ipv6_resolution.adoc[].
+
+## Verwendung
+
+### Abhängigkeit einbinden
+
+Da das Paket innerhalb des Monorepos liegt, erfolgt die Einbindung per Pfad-Abhängigkeit in der `pubspec.yaml`:
+
+[source,yaml]
+----
+dependencies:
+  hmbaehnle_mqtt_io:
+    path: ../hmbaehnle_mqtt_io
+----
+
+### Beispiel
+
+[source,dart]
+----
+import 'package:hmbaehnle_mqtt_io/hmbaehnle_mqtt_io.dart';
+import 'package:mqtt_client/mqtt_client.dart';
+import 'package:mqtt_client/mqtt_server_client.dart';
+
+Future<void> main() async {
+  const rawHost = 'mqtt.example.local';
+  const port = 8883;
+  const clientId = 'hmbaehnle_example';
+
+  final result = await connectWithIpv6Fallback<MqttClient>(
+    host: rawHost,
+    onLog: print,
+    connectDefault: (normalized) async {
+      final client = MqttServerClient.withPort(
+        normalized.host,
+        clientId,
+        port,
+      )
+        ..secure = true
+        ..connectionTimeout = 10000;
+      await client.connect();
+      return client;
+    },
+    connectResolved: (target, originalHost) async {
+      final client = TargetMqttServerClient(
+        targetAddress: target,
+        originalHost: originalHost,
+        port: port,
+        clientIdentifier: clientId,
+        secure: true,
+        maxConnectionAttempts: 1,
+        connectionTimeout: 10000,
+      );
+      await client.connect();
+      return client;
+    },
+  );
+
+  print(
+    'Verbunden (IPv6-Fallback aktiv: ${result.usedIpv6Fallback}).',
+  );
+  result.value.disconnect();
+}
+----
+
+## Wichtige Typen & Funktionen der API
+
+### Host-Normalisierung & Zieladress-Verbindungen (`src/mqtt_ipv6_connections.dart`)
+
+* `NormalizedBrokerHost` – Ergebnis von `normalizeBrokerHost`:
+  ** `host` – Hostname oder IP-Literal ohne 
+     äußere `[...]`-Klammern.
+  ** `literalAddress` – geparste `InternetAddress` für IP-Literale 
+     ohne Zone-ID.
+  ** `isIpLiteral` / `isIpv6Literal` – Kennzeichen für IPv4-/IPv6-Literale (inkl. scoped IPv6).
+  ** `zoneId` – optionale IPv6-Zone-ID (z. B. `wlan0` aus `fe80::1%wlan0`).
+  ** `uriHost` – URI-tauglicher Host (IPv6 geklammert, Zone-Trenner als `%25` kodiert).
+  ** `buildWebSocketUri({useTls, port, path})` – erzeugt eine gültige `ws://`- oder `wss://`-URI.
+* `normalizeBrokerHost(String rawHost)` – normalisiert einen konfigurierten Broker-Host.
+* `TargetMqttServerClient` – `MqttClient`-Implementierung für eine vorab aufgelöste `InternetAddress` unter Beibehaltung von `originalHost` für TLS-SNI, Zertifikatsprüfung und HTTP-`Host`-Header (unterstützt TCP, TLS, `ws://` und `wss://`).
+
+### IPv6-Fallback (`src/ipv6_fallback.dart`)
+
+* `connectWithIpv6Fallback<T>(...)` – kapselt den „Fallback on Failure“-Ablauf:
+  1. Normalisiert `host` mit `normalizeBrokerHost`.
+  2. Ruft `connectDefault(normalized)` auf.
+  3. Falls ein Fallback-relevanter Fehler auftritt (`shouldFallback`, standardmäßig `shouldAttemptIpv6Fallback`) und `host` kein IP-Literal ist, wird per `lookupIpv6` (Standard: `defaultIpv6Lookup`) aufgelöst.
+  4. Versucht jede gefundene IPv6-Adresse sequenziell über `connectResolved(target, originalHost)`.
+  5. Optionaler Abbruch zwischen den Schritten über `isCancelled` (wirft `FallbackCancelledException`).
+* `Ipv6FallbackResult<T>` – enthält `value` (verbundenes Objekt) und `usedIpv6Fallback` (`bool`).
+* `FallbackCancelledException` – wird ausgelöst, wenn `isCancelled` während Lookup oder Fallback-Versuchen `true` liefert.
+* `Ipv6Lookup` – Funktionssignatur `Future<List<InternetAddress>> Function(String host)` (z. B. zum Injizieren in Tests).
+* `shouldAttemptIpv6Fallback(Object error)` – prüft auf `SocketException` oder `NoConnectionException`.
+* `defaultIpv6Lookup(String host)` – führt `InternetAddress.lookup(host, type: InternetAddressType.IPv6)` aus.
+
+## Hinweise zu Reconnect & Verhalten
+
+* **Reconnect nach IPv6-Fallback:** Wurde eine Verbindung über den Fallback aufgebaut (`usedIpv6Fallback == true`), sollte der Aufrufer `autoReconnect = false` auf `TargetMqttServerClient` setzen und bei Verbindungsabbruch `connectWithIpv6Fallback` erneut ausführen, damit eine geänderte IPv6-Adresse neu aufgelöst wird statt eine veraltete IP wiederzuverwenden.
+* **Aufräumen bei Abbruch:** `connectWithIpv6Fallback` prüft `isCancelled` nur vor/nach den Aufrufen von `connectDefault`, `lookupIpv6` und `connectResolved`. Wird während eines laufenden Verbindungsversuchs abgebrochen, muss der Aufrufer die zurückgegebene Ressource selbst schließen/verwerfen.
+* **WebSocket-Hinweise:** Bei `TargetMqttServerClient` mit `useWebSocket: true` werden `connectionTimeout` und TLS-Hostnamenprüfung über einen eigenen `HttpClient` umgesetzt; `socketOptions` werden dabei nicht auf den WebSocket-Socket angewendet.
+
+## Entwicklung & Tests
+
+Im Verzeichnis `hmbaehnle_mqtt_io/`:
+
+[source,bash]
+----
+dart analyze
+dart test
+----

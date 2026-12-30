@@ -20,6 +20,7 @@ Weitere Infos finden sich u.a. in
 * link:hmbaehnle_client/README.adoc[]
 * link:hmbaehnle_server/README.adoc[]
 * link:hmbaehnle_lenz/README.adoc[]
+* link:hmbaehnle_mqtt_io/README.adoc[]
 
 Dieses Projekt ist mein erstes Projekt, das ich im Wesentlichen mit Hilfe von Künstlicher
 Intelligenz (hier mit Antigravity CLI von Google und Geminie Sprachmodellen) entwickelt habe. 

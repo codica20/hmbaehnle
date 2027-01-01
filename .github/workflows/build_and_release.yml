@@ -7,10 +7,6 @@ name: Build Linux and Android Binaries
 
 on:
   push:
-    # branches: [ "main" ]
-    # paths:
-    #   - hmbaehnle_server/**
-    #   - hmbaehnle_client/**
     tags:
       - "v*.*.*"
 
@@ -224,6 +220,9 @@ jobs:
 
       - name: rename bundle to hmbaehnle_server
         run: mv build/cli/linux_x64/bundle build/cli/linux_x64/hmbaehnle_server
+        
+      - name: move example hmbaehnle.yaml to server package
+        run: mv hmbaehnle.example.yaml build/cli/linux_x64/hmbaehnle_server/
         
       - name: tar bundle
         run: tar -C ./build/cli/linux_x64 -czvf ./hmbaehnle_server.tar.gz hmbaehnle_server

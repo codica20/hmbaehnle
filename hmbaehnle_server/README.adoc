@@ -5,18 +5,37 @@ Kommandozeilenprogramm als Brücke zwischen Lenz LZV200 (`hmbaehnle_lenz`) und e
 
 ## Überblick
 
-`hmbaehnle_server` verbindet die Lenz-Zentrale (über `hmbaehnle_lenz`) oder den eingebauten Demo-Modus mit einem MQTT-Broker gemäß [mqtt_protocoll.adoc](../common/mqtt_protocoll.adoc). Weitere Details stehen in [spec.adoc](docs/spec.adoc).
+`hmbaehnle_server` verbindet die Lenz-Zentrale (über `hmbaehnle_lenz`) oder den eingebauten Demo-Modus mit einem MQTT-Broker gemäß link:../common/mqtt_protocoll.adoc[]. Weitere Details stehen in link:docs/spec.adoc[].
 
 ## Aufruf & Optionen
 
+Herunterladen von hmbaehnle_server.tar.gz aus der https://github.com/codica20/hmbaehnle/releases["Releases"-Seite auf github.com].
+
+Dann tar.gz-Archiv entpacken.
+
+```bash
+cd hmbaehnle_server/
+mv hmbaehnle.example.yaml hmbaehnle.yaml
+# Anpassen von hmbaehnle.yaml in geeignetem Editor
+bin/hmbaehnle_server --demo --verbose
+```
+
+Der Zugriff auf den Server erfolgt dann über die Client-Apps.
+
+
+## Entwicklung
+
 [source,bash]
 ----
+cd hmbaehnle_server
 dart run bin/hmbaehnle_server.dart [Optionen]
 ----
 
 oder 
 
 ```bash
+cd hmbaehnle_server/
+dart build cli
 build/cli/linux_x64/bundle/bin/hmbaehnle_server
 ```
 

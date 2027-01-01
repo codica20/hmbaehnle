@@ -87,10 +87,10 @@ class _FakeMqttGateway implements ClientMqttGateway {
   }
 }
 
-Future<void> _emitDiscovery(
+void _emitDiscovery(
   _FakeMqttGateway mqtt, {
   bool includeLoco = true,
-}) async {
+}) {
   mqtt.emitMessage(
     'homeassistant/switch/hmbaehnle/power/config',
     jsonEncode({
@@ -132,7 +132,6 @@ Future<void> _emitDiscovery(
       }),
     );
   }
-  await Future<void>.delayed(Duration.zero);
 }
 
 void main() {
@@ -148,10 +147,10 @@ void main() {
     addTearDown(controller.dispose);
 
     await controller.initialize();
-    await _emitDiscovery(mqtt);
+    _emitDiscovery(mqtt);
     mqtt.emitMessage('hmbaehnle/availability', 'online');
     mqtt.emitMessage('hmbaehnle/layout/power/state', 'ON');
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump();
 
     await tester.pumpWidget(
       MaterialApp(home: MainScreen(controller: controller)),
@@ -199,9 +198,9 @@ void main() {
     addTearDown(controller.dispose);
 
     await controller.initialize();
-    await _emitDiscovery(mqtt, includeLoco: false);
+    _emitDiscovery(mqtt, includeLoco: false);
     mqtt.emitMessage('hmbaehnle/availability', 'online');
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump();
 
     await tester.pumpWidget(
       MaterialApp(home: MainScreen(controller: controller)),
@@ -229,10 +228,10 @@ void main() {
     addTearDown(controller.dispose);
 
     await controller.initialize();
-    await _emitDiscovery(mqtt);
+    _emitDiscovery(mqtt);
     mqtt.emitMessage('hmbaehnle/availability', 'online');
     mqtt.emitMessage('hmbaehnle/layout/power/state', 'OFF');
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump();
 
     await tester.pumpWidget(
       MaterialApp(home: MainScreen(controller: controller)),

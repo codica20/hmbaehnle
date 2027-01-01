@@ -7,10 +7,10 @@ name: Build Linux and Android Binaries
 
 on:
   push:
-    branches: [ "main" ]
-    paths:
-      - hmbaehnle_server/**
-      - hmbaehnle_client/**
+    # branches: [ "main" ]
+    # paths:
+    #   - hmbaehnle_server/**
+    #   - hmbaehnle_client/**
     tags:
       - "v*.*.*"
 

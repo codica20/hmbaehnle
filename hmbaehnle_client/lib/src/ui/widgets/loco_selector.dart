@@ -63,12 +63,13 @@ class LocoSelector extends StatelessWidget {
     return Container(
       width: 280,
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
         border: Border(
           right: BorderSide(color: colors.outlineVariant),
         ),
       ),
-      child: Column(
+      child: Material(
+        color: colors.surfaceContainerLowest,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
@@ -122,6 +123,7 @@ class LocoSelector extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }

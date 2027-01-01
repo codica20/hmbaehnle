@@ -158,8 +158,14 @@ void main() {
     await tester.pump();
 
     // + (main keyboard) and numpad +
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.add);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.add);
+    await tester.sendKeyDownEvent(
+      LogicalKeyboardKey.add,
+      physicalKey: PhysicalKeyboardKey.equal,
+    );
+    await tester.sendKeyUpEvent(
+      LogicalKeyboardKey.add,
+      physicalKey: PhysicalKeyboardKey.equal,
+    );
     await tester.sendKeyDownEvent(LogicalKeyboardKey.numpadAdd);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.numpadAdd);
 
@@ -239,8 +245,14 @@ void main() {
     await tester.pump();
 
     // Locked power -> +/- ignored
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.add);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.add);
+    await tester.sendKeyDownEvent(
+      LogicalKeyboardKey.add,
+      physicalKey: PhysicalKeyboardKey.equal,
+    );
+    await tester.sendKeyUpEvent(
+      LogicalKeyboardKey.add,
+      physicalKey: PhysicalKeyboardKey.equal,
+    );
     await tester.sendKeyDownEvent(LogicalKeyboardKey.minus);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.minus);
     expect(mqtt.published, isEmpty);
@@ -253,8 +265,14 @@ void main() {
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.add);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.add);
+    await tester.sendKeyDownEvent(
+      LogicalKeyboardKey.add,
+      physicalKey: PhysicalKeyboardKey.equal,
+    );
+    await tester.sendKeyUpEvent(
+      LogicalKeyboardKey.add,
+      physicalKey: PhysicalKeyboardKey.equal,
+    );
     expect(mqtt.published, isEmpty);
   });
 }

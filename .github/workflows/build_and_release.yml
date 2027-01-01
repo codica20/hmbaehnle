@@ -223,7 +223,7 @@ jobs:
         
       - name: move example hmbaehnle.yaml to server package
         run: mv hmbaehnle.example.yaml build/cli/linux_x64/hmbaehnle_server/
-        
+
       - name: tar bundle
         run: tar -C ./build/cli/linux_x64 -czvf ./hmbaehnle_server.tar.gz hmbaehnle_server
 
@@ -258,4 +258,7 @@ jobs:
       - name: Release hmbaehnle_server and hmbaehnle_client
         uses: softprops/action-gh-release@v3
         with: 
-          files: release-assets/*.tar.gz
+          working_directory: release-assets
+          files: |
+            *.tar.gz
+            *.apk
